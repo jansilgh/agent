@@ -52,6 +52,10 @@ class GlobAIClient:
             json=payload
         )
 
+        if not response.ok:
+            print('Status:', response.status_code)
+            print('Response:', response.text)
+
         response.raise_for_status()
 
         data = response.json()

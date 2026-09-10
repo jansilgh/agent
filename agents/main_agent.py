@@ -18,9 +18,10 @@ class MainAgent:
             system_prompt=system_prompt,
         )
 
-    def run(self, user_message):
+    def run(self, text_content=None, files_content=None):
         self.conversation.add_user_message(
-            user_message
+            text_content=text_content,
+            files_content=files_content
         )
 
         max_steps = 10

@@ -1,23 +1,38 @@
+from pathlib import Path
+
 from model import GlobAIClient
 from agents.main_agent import MainAgent
 from tools import registry
+from domain.file import File
 
-client = GlobAIClient()
+def main():
 
-agent = MainAgent(
-    model=client,
-    model_name='openai/gpt-5.6-luna',
-    tool_registry=registry,
-    system_prompt=(
-        'You are a helpful assistant.'
-        'Use tools when needed.'
-    ),
-)
+    client = GlobAIClient()
 
-print(agent.run(
-    'Me llamo hongo'
-))
+    agent = MainAgent(
+        model=client,
+        model_name='openai/gpt-5.6-luna',
+        tool_registry=registry,
+        system_prompt=(
+            'You are a helpful assistant.'
+            'Use tools when needed.'
+        ),
+    )
 
-print(agent.run(
-    'cómo mellamo?'
-))
+    images = [
+        File(
+            Path('lab/files/elgato.jpg')
+        ),
+        File(
+            Path('lab/files/el_chat2.jpg')
+        )
+    ]
+
+    print(
+        agent.run(
+            files_content=images,
+        )
+    )
+
+if __name__ == '__main__':
+    main()
