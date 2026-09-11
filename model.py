@@ -2,16 +2,16 @@ import os
 import requests
 from dotenv import load_dotenv
 
-from domain.file import File
 from domain.model_response import ModelResponse
 
 load_dotenv()
 
 class GlobAIClient:
 
-    def __init__(self):
+    def __init__(self, llm_name):
         self.base_url = os.environ['GLOBAI_BASE_URL']
         self.api_token = os.environ['GLOBAI_API_TOKEN']
+        self.llm_name = llm_name
 
         self.headers = {
             'Authorization': f'Bearer {self.api_token}',
@@ -67,7 +67,7 @@ class GlobAIClient:
 
         return response.json()
 
-    def chat(self, model_name, messages, temperature=1, reasoning_effort='low', max_tokens=1000, stream=False, tools=None):
+    def chat(self, messages, temperature=1, reasoning_effort='low', max_tokens=1000, stream=False, tools=None):
         url = f'{self.base_url}/v1/chat/completions'
 
         formatted_messages = [
@@ -75,7 +75,7 @@ class GlobAIClient:
         ]
 
         payload = {
-            'model': model_name,
+            'model': self.llm_name,
             'messages': formatted_messages,
             'stream': stream,
             'temperature': temperature,

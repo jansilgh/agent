@@ -1,17 +1,16 @@
 import json
 
+from domain.model import Model
 from conversation import Conversation
 
 class MainAgent:
     def __init__(
             self,
-            model,
-            model_name,
+            model: Model,
             tool_registry,
             system_prompt=None,
     ):
         self.model = model
-        self.model_name = model_name
         self.tool_registry = tool_registry
 
         self.conversation = Conversation(
@@ -31,7 +30,6 @@ class MainAgent:
             print(f'{'=' * 10} Agent step {step + 1} {'=' * 10}')
 
             response = self.model.chat(
-                model_name=self.model_name,
                 messages=self.conversation.get_messages(),
                 tools=self.tool_registry.definitions(),
             )

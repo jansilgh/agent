@@ -7,11 +7,12 @@ from domain.file import File
 
 def main():
 
-    client = GlobAIClient()
+    client = GlobAIClient(
+        llm_name='openai/gpt-5.6-luna'
+    )
 
     agent = MainAgent(
         model=client,
-        model_name='openai/gpt-5.6-luna',
         tool_registry=registry,
         system_prompt=(
             'You are a helpful assistant.'
