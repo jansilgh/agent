@@ -1,5 +1,3 @@
-import json
-
 from domain.model import Model
 from conversation import Conversation
 
@@ -48,14 +46,10 @@ class MainAgent:
 
             for tool_call in response.tool_calls:
 
-                function = tool_call['function']
-
-                tool_name = function['name']
+                tool_name = tool_call.name
 
                 try:
-                    arguments = json.loads(
-                        function['arguments']
-                    )
+                    arguments = tool_call.arguments
                     print(f'Executing tool {tool_name}')
                     print(f'Arguments: {arguments}')
 
@@ -70,7 +64,7 @@ class MainAgent:
                 print(f'Result: {result}')
 
                 self.conversation.add_tool_result(
-                    tool_call_id=tool_call['id'],
+                    tool_call_id=tool_call.id,
                     content=result,
                 )
 

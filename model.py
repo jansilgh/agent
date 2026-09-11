@@ -1,8 +1,9 @@
 import os
 import requests
 from dotenv import load_dotenv
+import json
 
-from domain.message import (SystemMessage, UserMessage, AssistantMessage, ToolMessage)
+from domain.message import (ToolCall, SystemMessage, UserMessage, AssistantMessage, ToolMessage)
 from domain.model_response import ModelResponse
 
 load_dotenv()
@@ -60,7 +61,9 @@ class GlobAIClient:
             }
 
             if message.tool_calls:
-                formatted_message['tool_calls'] = message.tool_calls
+                formatted_message['tool_calls'] = [
+                    self._format_tool_call(tool_call) for tool_call in message.tool_calls
+                ]
 
             return formatted_message
 
@@ -74,6 +77,28 @@ class GlobAIClient:
             f'Unsupported message type: {type(message).__name__}'
         )
 
+    def _map_tool_call(self, tool_call):
+        function = tool_call['function']
+
+        return ToolCall(
+            id=tool_call['id'],
+            name=function['name'],
+            arguments=json.loads(
+                function['arguments']
+            ),
+        )
+
+    def _format_tool_call(self, tool_call: ToolCall):
+        return {
+            'id': tool_call.id,
+            'type': 'function',
+            'function': {
+                'name': tool_call.name,
+                'arguments': json.dumps(
+                    tool_call.arguments
+                ),
+            },
+        }
 
     def obtain_chat_models(self):
         url = f'{self.base_url}/v3/llm/providers'
@@ -107,7 +132,7 @@ class GlobAIClient:
         }
 
         if tools:
-            payload['tools'] = tools
+            payload['tools'] = [tool for tool in tools]
 
         response = requests.post(
             url,
@@ -126,8 +151,12 @@ class GlobAIClient:
         choice = data['choices'][0]
         message = choice['message']
 
+        tool_calls = [
+            self._map_tool_call(tool_call) for tool_call in message.get('tool_calls', [])
+        ]
+
         return ModelResponse(
             content=message.get('content'),
-            tool_calls=message.get('tool_calls', []),
+            tool_calls=tool_calls,
             finish_reason=choice.get('finish_reason')
         )
