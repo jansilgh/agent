@@ -1,5 +1,3 @@
-from domain.file import File
-
 class Conversation:
     def __init__(self, system_prompt=None):
         self.messages = []
@@ -13,29 +11,13 @@ class Conversation:
             )
 
     def add_user_message(self, text_content=None, files_content=None):
-        content = []
-
-        if text_content:
-            content.append(
-                {
-                    'type': 'text',
-                    'text': text_content,
-                }
-            )
-
-        if files_content:
-            for file in files_content:
-                content.append(
-                    {
-                        'type': 'image_url',
-                        'image_url': file.to_data_url()
-                    }
-                )
-
         self.messages.append(
             {
                 'role': 'user',
-                'content': content
+                'content': {
+                    'text': text_content,
+                    'files': files_content or [],
+                }
             }
         )
 

@@ -1,6 +1,8 @@
 import os
 import requests
 from dotenv import load_dotenv
+
+from domain.file import File
 from domain.model_response import ModelResponse
 
 load_dotenv()
@@ -15,6 +17,41 @@ class GlobAIClient:
             'Authorization': f'Bearer {self.api_token}',
             'Content-Type': 'application/json'
         }
+
+    def _format_message(self, message):
+
+        content = message.get('content')
+        if not isinstance(content, dict):
+            return message
+
+        text_content = content.get('text')
+        file_content = content.get('files')
+        role = message.get('role')
+        content = []
+
+        if text_content:
+            content.append(
+                {
+                    'type': 'text',
+                    'text': text_content,
+                }
+            )
+
+        if file_content:
+            for file in file_content:
+                content.append(
+                    {
+                        'type': 'image_url',
+                        'image_url': file.to_data_url()
+                    }
+                )
+
+        formatted_message = {
+            'role': role,
+            'content': content,
+        }
+
+        return formatted_message
 
     def obtain_chat_models(self):
         url = f'{self.base_url}/v3/llm/providers'
@@ -33,9 +70,13 @@ class GlobAIClient:
     def chat(self, model_name, messages, temperature=1, reasoning_effort='low', max_tokens=1000, stream=False, tools=None):
         url = f'{self.base_url}/v1/chat/completions'
 
+        formatted_messages = [
+            self._format_message(message) for message in messages
+        ]
+
         payload = {
             'model': model_name,
-            'messages': messages,
+            'messages': formatted_messages,
             'stream': stream,
             'temperature': temperature,
             'reasoning_effort': reasoning_effort,

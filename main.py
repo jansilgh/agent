@@ -30,7 +30,13 @@ def main():
 
     print(
         agent.run(
-            files_content=images,
+            text_content='calculá cuánto es 137*731 y describí las imágenes',
+            files_content=images
+        )
+    )
+    print(
+        agent.run(
+            text_content='sind die Katzen schön?'
         )
     )
 
