@@ -9,12 +9,4 @@ venv/
 
 lab/
 
-logs/
-
 .env
-
-*.db
-*.sqlite
-*.sqlite3
-
-reqs.txt

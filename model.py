@@ -2,16 +2,17 @@ import os
 import requests
 from dotenv import load_dotenv
 
+from domain.message import (SystemMessage, UserMessage, AssistantMessage, ToolMessage)
 from domain.model_response import ModelResponse
 
 load_dotenv()
 
 class GlobAIClient:
 
-    def __init__(self, llm_name):
+    def __init__(self, model_name):
         self.base_url = os.environ['GLOBAI_BASE_URL']
         self.api_token = os.environ['GLOBAI_API_TOKEN']
-        self.llm_name = llm_name
+        self.model_name = model_name
 
         self.headers = {
             'Authorization': f'Bearer {self.api_token}',
@@ -20,38 +21,59 @@ class GlobAIClient:
 
     def _format_message(self, message):
 
-        content = message.get('content')
-        if not isinstance(content, dict):
-            return message
+        if isinstance(message, SystemMessage):
+            return {
+                'role': 'system',
+                'content': message.content,
+            }
 
-        text_content = content.get('text')
-        file_content = content.get('files')
-        role = message.get('role')
-        content = []
+        if isinstance(message, UserMessage):
+            content = []
 
-        if text_content:
-            content.append(
-                {
-                    'type': 'text',
-                    'text': text_content,
-                }
-            )
-
-        if file_content:
-            for file in file_content:
+            if message.text:
                 content.append(
                     {
-                        'type': 'image_url',
-                        'image_url': file.to_data_url()
-                    }
+                        'type': 'text',
+                        'text': message.text,
+                    },
                 )
 
-        formatted_message = {
-            'role': role,
-            'content': content,
-        }
+            if message.files:
+                for file in message.files:
+                    content.append(
+                        {
+                            'type': 'image_url',
+                            'image_url': file.to_data_url()
+                        }
+                    )
 
-        return formatted_message
+            return {
+                'role': 'user',
+                'content': content,
+            }
+
+        if isinstance(message, AssistantMessage):
+
+            formatted_message = {
+                'role': 'assistant',
+                'content': message.content,
+            }
+
+            if message.tool_calls:
+                formatted_message['tool_calls'] = message.tool_calls
+
+            return formatted_message
+
+        if isinstance(message, ToolMessage):
+            return {
+                'role': 'tool',
+                'tool_call_id': message.tool_call_id,
+                'content': message.content,
+            }
+        raise TypeError(
+            f'Unsupported message type: {type(message).__name__}'
+        )
+
 
     def obtain_chat_models(self):
         url = f'{self.base_url}/v3/llm/providers'
@@ -67,7 +89,7 @@ class GlobAIClient:
 
         return response.json()
 
-    def chat(self, messages, temperature=1, reasoning_effort='low', max_tokens=1000, stream=False, tools=None):
+    def chat(self, messages, tools=None, temperature=1, reasoning_effort='low', max_tokens=1000, stream=False):
         url = f'{self.base_url}/v1/chat/completions'
 
         formatted_messages = [
@@ -75,7 +97,7 @@ class GlobAIClient:
         ]
 
         payload = {
-            'model': self.llm_name,
+            'model': self.model_name,
             'messages': formatted_messages,
             'stream': stream,
             'temperature': temperature,

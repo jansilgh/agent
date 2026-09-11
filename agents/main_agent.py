@@ -52,18 +52,18 @@ class MainAgent:
 
                 tool_name = function['name']
 
-                arguments = json.loads(
-                    function['arguments']
-                )
-
-                print(f'Executing tool {tool_name}')
-                print(f'Arguments: {arguments}')
-
                 try:
+                    arguments = json.loads(
+                        function['arguments']
+                    )
+                    print(f'Executing tool {tool_name}')
+                    print(f'Arguments: {arguments}')
+
                     result = self.tool_registry.execute(
                         tool_name,
                         arguments
                     )
+
                 except Exception as e:
                     result = f'Tool execution error: {e}'
 
