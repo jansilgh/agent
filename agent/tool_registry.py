@@ -1,3 +1,5 @@
+from jsonschema import validate
+
 from domain.tool import Tool
 
 class ToolRegistry:
@@ -20,5 +22,10 @@ class ToolRegistry:
             raise ValueError(
                 f'Unknown {name} tool.'
             )
+
+        validate(
+            instance=arguments,
+            schema=tool.parameters
+        )
 
         return tool.function(**arguments)
