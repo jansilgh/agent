@@ -1,9 +1,8 @@
 from domain.tool import Tool
 
-
 class ToolRegistry:
     def __init__(self):
-        self._tools = {}
+        self._tools: dict[str, Tool] = {}
 
     def register(self, tool: Tool) -> None:
         self._tools[tool.name] = tool
@@ -14,7 +13,7 @@ class ToolRegistry:
     def get_all(self) -> list[Tool]:
         return list(self._tools.values())
 
-    def execute(self, name: str, arguments: dict):
+    def execute(self, name: str, arguments: dict) -> object:
         tool = self.get(name)
 
         if tool is None:

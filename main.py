@@ -5,6 +5,7 @@ from infra.globai.client import GlobAIClient
 from agent.main_agent import MainAgent
 from agent.tool_registry import ToolRegistry
 from domain.file import File
+from tools.calculator import calculator
 
 def main():
 
@@ -15,6 +16,7 @@ def main():
     )
 
     registry = ToolRegistry()
+    registry.register(calculator)
 
     agent = MainAgent(
         model=client,
