@@ -1,4 +1,5 @@
 from domain.message import (
+    Message,
     SystemMessage,
     UserMessage,
     AssistantMessage,
@@ -7,7 +8,7 @@ from domain.message import (
 
 class Conversation:
     def __init__(self, system_prompt=None):
-        self.messages = []
+        self.messages: list[Message] = []
 
         if system_prompt:
             self.messages.append(
@@ -40,5 +41,5 @@ class Conversation:
             )
         )
 
-    def get_messages(self):
+    def get_messages(self) -> list[Message]:
         return self.messages

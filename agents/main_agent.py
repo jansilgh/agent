@@ -7,8 +7,10 @@ class MainAgent:
             model: Model,
             tool_registry,
             system_prompt=None,
+            max_steps=10
     ):
         self.model = model
+        self.max_steps = max_steps
         self.tool_registry = tool_registry
 
         self.conversation = Conversation(
@@ -18,18 +20,16 @@ class MainAgent:
     def run(self, text_content=None, files_content=None):
         self.conversation.add_user_message(
             text_content=text_content,
-            files_content=files_content
+            files_content=files_content,
         )
 
-        max_steps = 10
-
-        for step in range(max_steps):
+        for step in range(self.max_steps):
 
             print(f'{'=' * 10} Agent step {step + 1} {'=' * 10}')
 
             response = self.model.chat(
                 messages=self.conversation.get_messages(),
-                tools=self.tool_registry.definitions(),
+                tools=self.tool_registry.get_all()
             )
 
             if not response.tool_calls:

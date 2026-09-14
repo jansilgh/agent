@@ -26,3 +26,10 @@ class AssistantMessage:
 class ToolMessage:
     tool_call_id: str
     content: str
+
+Message = (
+        SystemMessage
+        | UserMessage
+        | AssistantMessage
+        | ToolMessage
+    )

@@ -1,62 +1,25 @@
+from domain.tool import Tool
+
+
 class ToolRegistry:
     def __init__(self):
         self._tools = {}
 
-    def register(self, name, function, description, parameters):
-        self._tools[name] = {
-            'function': function,
-            'definition': {
-                'type': 'function',
-                'function': {
-                    'name': name,
-                    'description': description,
-                    'parameters': parameters,
-                },
-            },
-        }
+    def register(self, tool: Tool) -> None:
+        self._tools[tool.name] = tool
 
-    def get(self, name):
+    def get(self, name: str) -> Tool | None:
         return self._tools.get(name)
 
-    def definitions(self):
-        return [
-            tool['definition']
-            for tool in self._tools.values()
-        ]
+    def get_all(self) -> list[Tool]:
+        return list(self._tools.values())
 
-    def execute(self, name, arguments):
-
-        tool = self._tools.get(name)
+    def execute(self, name: str, arguments: dict):
+        tool = self.get(name)
 
         if tool is None:
-            raise ValueError(f'Unknown {name} tool.')
+            raise ValueError(
+                f'Unknown {name} tool.'
+            )
 
-        function = tool['function']
-
-        return function(**arguments)
-
-
-def calculator(expression: str) -> str:
-    try:
-        result = eval(expression, {'__builtins__': {}}, {})
-        return str(result)
-    except Exception as e:
-        return f'Error {e}'
-
-registry = ToolRegistry()
-
-registry.register(
-    name='calculator',
-    function=calculator,
-    description='Calculates a math expression.',
-    parameters={
-        'type': 'object',
-        'properties': {
-            'expression': {
-                'type': 'string',
-                'description': 'Math expression to calculate.'
-            }
-        },
-        'required': ['expression'],
-    },
-)
+        return tool.function(**arguments)

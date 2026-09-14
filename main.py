@@ -1,15 +1,20 @@
 from pathlib import Path
 
+from domain.model_config import ModelConfig
 from model import GlobAIClient
 from agents.main_agent import MainAgent
-from tools import registry
+from tools import ToolRegistry
 from domain.file import File
 
 def main():
 
     client = GlobAIClient(
-        model_name='openai/gpt-5.6-luna'
+        config=ModelConfig(
+            model_name='openai/gpt-5.6-luna'
+        )
     )
+
+    registry = ToolRegistry()
 
     agent = MainAgent(
         model=client,
@@ -30,7 +35,7 @@ def main():
 
     print(
         agent.run(
-            text_content='calculá cuánto es 137*731 y describí las imágenes',
+            text_content='calculá cuánto es ciento treinta y siete por setecientos treinta y uno, contame algo curioso sobre los números involucrados,y describí las imágenes',
             files_content=images
         )
     )
