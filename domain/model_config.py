@@ -7,3 +7,4 @@ class ModelConfig:
     reasoning_effort: str = 'low'
     max_tokens: int = 1000
     stream: bool = False
+    timeout: int = 60

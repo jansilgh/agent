@@ -2,6 +2,8 @@ import os
 import requests
 from dotenv import load_dotenv
 
+from domain.message import Message
+from domain.tool import Tool
 from domain.model_config import ModelConfig
 from infra.globai.mapper import GlobAIMapper
 from domain.model_response import ModelResponse
@@ -35,7 +37,11 @@ class GlobAIClient:
 
         return response.json()
 
-    def chat(self, messages, tools=None):
+    def chat(
+            self,
+            messages: list[Message],
+            tools: list[Tool] | None =None
+    ) -> ModelResponse:
         url = f'{self.base_url}/v1/chat/completions'
 
         formatted_messages = [
@@ -60,12 +66,9 @@ class GlobAIClient:
         response = requests.post(
             url,
             headers=self.headers,
-            json=payload
+            json=payload,
+            timeout=self.config.timeout
         )
-
-        if not response.ok:
-            print('Status:', response.status_code)
-            print('Response:', response.text)
 
         response.raise_for_status()
 
