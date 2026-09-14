@@ -1,5 +1,5 @@
 from domain.model import Model
-from conversation import Conversation
+from agent.conversation import Conversation
 
 class MainAgent:
     def __init__(

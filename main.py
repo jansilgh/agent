@@ -1,9 +1,9 @@
 from pathlib import Path
 
 from domain.model_config import ModelConfig
-from model import GlobAIClient
-from agents.main_agent import MainAgent
-from tools import ToolRegistry
+from infra.globai.client import GlobAIClient
+from agent.main_agent import MainAgent
+from agent.tool_registry import ToolRegistry
 from domain.file import File
 
 def main():
