@@ -5,6 +5,8 @@ from infra.globai.client import GlobAIClient
 from agent.main_agent import MainAgent
 from agent.tool_registry import ToolRegistry
 from domain.file import File
+
+from tools.file_reader import read_file_tool
 from tools.calculator import calculator
 
 def main():
@@ -17,6 +19,7 @@ def main():
 
     registry = ToolRegistry()
     registry.register(calculator)
+    registry.register(read_file_tool)
 
     agent = MainAgent(
         model=client,
@@ -26,16 +29,16 @@ def main():
         ),
     )
 
-    images = [
+    """images = [
         File(
             Path('lab/files/elgato.jpg')
         ),
         File(
             Path('lab/files/el_chat2.jpg')
         )
-    ]
+    ]"""
 
-    print(
+    """print(
         agent.run(
             text_content='calculá 137*731*5, contame algo curioso sobre los números involucrados,y describí las imágenes',
             files_content=images
@@ -44,6 +47,12 @@ def main():
     print(
         agent.run(
             text_content='sind die Katzen schön?'
+        )
+    )"""
+
+    print(
+        agent.run(
+            text_content='calculá cuánto es 137*731. Luego decime cuál es el contenido del archivo inexistente.txt. Luego también leé el archivo reqs.txt.'
         )
     )
 

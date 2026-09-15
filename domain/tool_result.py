@@ -4,3 +4,4 @@ from dataclasses import dataclass
 class ToolResult:
     successful: bool
     content: str
+    error: str | None = None

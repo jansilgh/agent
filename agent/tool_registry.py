@@ -1,6 +1,7 @@
 from jsonschema import validate
 
 from domain.tool import Tool
+from domain.message import ToolCall
 from domain.tool_result import ToolResult
 
 class ToolRegistry:
@@ -15,6 +16,12 @@ class ToolRegistry:
 
     def get_all(self) -> list[Tool]:
         return list(self._tools.values())
+
+    def execute_tool_call(self, tool_call: ToolCall) -> ToolResult:
+        return self.execute(
+            tool_call.name,
+            tool_call.arguments
+        )
 
     def execute(self, name: str, arguments: dict) -> ToolResult:
         tool = self.get(name)
@@ -41,5 +48,6 @@ class ToolRegistry:
         except Exception as e:
             return ToolResult(
                 successful=False,
-                content=f'Tool execution error: {e}'
+                content='',
+                error=f'{type(e).__name__}: {e}'
             )

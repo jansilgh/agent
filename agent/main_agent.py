@@ -46,25 +46,26 @@ class MainAgent:
 
             for tool_call in response.tool_calls:
 
-                tool_name = tool_call.name
+                print(f'Executing tool {tool_call.name}')
+                print(f'Arguments: {tool_call.arguments}')
 
-                arguments = tool_call.arguments
-
-                print(f'Executing tool {tool_name}')
-                print(f'Arguments: {arguments}')
-
-                result = self.tool_registry.execute(
-                    tool_name,
-                    arguments
+                result = self.tool_registry.execute_tool_call(
+                    tool_call
                 )
 
-                print(f'Result: {result.content}')
+                if result.successful:
+                    tool_content = result.content
+                    print(f'Result: {tool_content}')
+                else:
+                    tool_content = (
+                        f'Tool execution failed: {result.error}'
+                    )
+                    print(f'Error: {result.error}')
 
                 self.conversation.add_tool_result(
                     tool_call_id=tool_call.id,
-                    content=result.content,
+                    content=tool_content,
                 )
-
         raise RuntimeError(
                 'Agent exceeded max allowed steps.'
         )
