@@ -1,17 +1,19 @@
 import json
 
+from domain.tool import Tool
 from domain.message import (
     SystemMessage,
     UserMessage,
     AssistantMessage,
     ToolMessage,
     ToolCall,
+    Message
 )
 
 
 class GlobAIMapper:
 
-    def format_message(self, message):
+    def format_message(self, message: Message) -> dict:
 
         if isinstance(message, SystemMessage):
             return {
@@ -69,7 +71,7 @@ class GlobAIMapper:
             f'Unsupported message type: {type(message).__name__}'
         )
 
-    def format_tool(self, tool):
+    def format_tool(self, tool: Tool) -> dict:
 
         return {
             'type': 'function',
@@ -80,7 +82,7 @@ class GlobAIMapper:
             },
         }
 
-    def format_tool_call(self, tool_call):
+    def format_tool_call(self, tool_call: ToolCall) -> dict:
 
         return {
             'id': tool_call.id,
@@ -93,7 +95,7 @@ class GlobAIMapper:
             },
         }
 
-    def map_tool_call(self, tool_call):
+    def map_tool_call(self, tool_call: dict) -> ToolCall:
 
         function = tool_call['function']
 

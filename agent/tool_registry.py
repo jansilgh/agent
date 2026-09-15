@@ -1,6 +1,7 @@
 from jsonschema import validate
 
 from domain.tool import Tool
+from domain.tool_result import ToolResult
 
 class ToolRegistry:
     def __init__(self):
@@ -15,17 +16,30 @@ class ToolRegistry:
     def get_all(self) -> list[Tool]:
         return list(self._tools.values())
 
-    def execute(self, name: str, arguments: dict) -> object:
+    def execute(self, name: str, arguments: dict) -> ToolResult:
         tool = self.get(name)
 
         if tool is None:
-            raise ValueError(
-                f'Unknown {name} tool.'
+            return ToolResult(
+                successful=False,
+                content=f'Unknown tool: {name}'
             )
 
-        validate(
-            instance=arguments,
-            schema=tool.parameters
-        )
+        try:
+            validate(
+                instance=arguments,
+                schema=tool.parameters
+            )
 
-        return tool.function(**arguments)
+            result = tool.function(**arguments)
+
+            return ToolResult(
+                successful=True,
+                content=str(result)
+            )
+
+        except Exception as e:
+            return ToolResult(
+                successful=False,
+                content=f'Tool execution error: {e}'
+            )

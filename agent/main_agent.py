@@ -25,7 +25,7 @@ class MainAgent:
 
         for step in range(self.max_steps):
 
-            print(f'{'=' * 10} Agent step {step + 1} {'=' * 10}')
+            print(f"{'='*10} Agent step {step + 1} {'='*10}")
 
             response = self.model.chat(
                 messages=self.conversation.get_messages(),
@@ -48,24 +48,21 @@ class MainAgent:
 
                 tool_name = tool_call.name
 
-                try:
-                    arguments = tool_call.arguments
-                    print(f'Executing tool {tool_name}')
-                    print(f'Arguments: {arguments}')
+                arguments = tool_call.arguments
 
-                    result = self.tool_registry.execute(
-                        tool_name,
-                        arguments
-                    )
+                print(f'Executing tool {tool_name}')
+                print(f'Arguments: {arguments}')
 
-                except Exception as e:
-                    result = f'Tool execution error: {e}'
+                result = self.tool_registry.execute(
+                    tool_name,
+                    arguments
+                )
 
-                print(f'Result: {result}')
+                print(f'Result: {result.content}')
 
                 self.conversation.add_tool_result(
                     tool_call_id=tool_call.id,
-                    content=result,
+                    content=result.content,
                 )
 
         raise RuntimeError(

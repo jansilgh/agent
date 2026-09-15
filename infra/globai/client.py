@@ -31,7 +31,12 @@ class GlobAIClient:
             'type': 'chat'
         }
 
-        response = requests.get(url, headers=self.headers, params=params)
+        response = requests.get(
+            url,
+            headers=self.headers,
+            params=params,
+            timeout=self.config.timeout
+        )
 
         response.raise_for_status()
 

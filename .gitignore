@@ -7,6 +7,11 @@ __pycache__/
 .venv/
 venv/
 
+tests/
+
 lab/
 
 .env
+
+exp.py
+exp.md

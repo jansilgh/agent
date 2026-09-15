@@ -37,7 +37,7 @@ def main():
 
     print(
         agent.run(
-            text_content='calculá cuánto es ciento treinta y siete por setecientos treinta y uno, contame algo curioso sobre los números involucrados,y describí las imágenes',
+            text_content='calculá 137*731*5, contame algo curioso sobre los números involucrados,y describí las imágenes',
             files_content=images
         )
     )
