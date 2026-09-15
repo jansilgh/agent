@@ -8,6 +8,7 @@ from domain.file import File
 
 from tools.file_reader import read_file_tool
 from tools.calculator import calculator
+from tools.directory import list_directory_tool
 
 def main():
 
@@ -20,6 +21,7 @@ def main():
     registry = ToolRegistry()
     registry.register(calculator)
     registry.register(read_file_tool)
+    registry.register(list_directory_tool)
 
     agent = MainAgent(
         model=client,
@@ -52,7 +54,7 @@ def main():
 
     print(
         agent.run(
-            text_content='calculá cuánto es 137*731. Luego decime cuál es el contenido del archivo inexistente.txt. Luego también leé el archivo reqs.txt.'
+            text_content='qué hay en la carpeta tools/calculator.py?'
         )
     )
 
