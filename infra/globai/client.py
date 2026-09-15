@@ -13,8 +13,19 @@ load_dotenv()
 class GlobAIClient:
 
     def __init__(self, config: ModelConfig):
-        self.base_url = os.environ['GLOBAI_BASE_URL']
-        self.api_token = os.environ['GLOBAI_API_TOKEN']
+        self.base_url = os.getenv('GLOBAI_BASE_URL')
+        self.api_token = os.getenv('GLOBAI_API_TOKEN')
+
+        if not self.base_url:
+            raise ValueError(
+                'GLOBAI_BASE_URL is not configured.'
+            )
+
+        if not self.api_token:
+            raise ValueError(
+                'GLOBAI_API_TOKEN is not configured.'
+            )
+
         self.config = config
         self.mapper = GlobAIMapper()
 
