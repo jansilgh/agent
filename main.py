@@ -9,6 +9,9 @@ from domain.file import File
 from tools.file_reader import read_file_tool
 from tools.calculator import calculator
 from tools.directory import list_directory_tool
+from tools.file_writer import write_file_tool
+from tools.file_exists import file_exists_tool
+from tools.http import http_get_tool
 
 def main():
 
@@ -22,6 +25,9 @@ def main():
     registry.register(calculator)
     registry.register(read_file_tool)
     registry.register(list_directory_tool)
+    registry.register(write_file_tool)
+    registry.register(file_exists_tool)
+    registry.register(http_get_tool)
 
     agent = MainAgent(
         model=client,
@@ -54,7 +60,9 @@ def main():
 
     print(
         agent.run(
-            text_content='qué hay en la carpeta tools/calculator.py?'
+            text_content=(
+                'buscá lo que hay en api.github.com y ponelo en un archivo en lab/'
+            )
         )
     )
 
