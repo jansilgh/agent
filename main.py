@@ -30,8 +30,7 @@ def main():
     registry.register(create_read_file_tool(workspace))
     registry.register(create_list_directory_tool(workspace))
     registry.register(create_write_file_tool(workspace))
-    registry.register(create_file_exists_tool(workspace
-    ))
+    registry.register(create_file_exists_tool(workspace))
     registry.register(http_get_tool)
 
     agent = MainAgent(
@@ -66,11 +65,11 @@ def main():
     print(
         agent.run(
             text_content=(
-                'Leé tools/calculator.py'
-                '¿Qué archivos hay dentro de tools?'
-                '¿Existe domain/tool.py?'
-                'listá el directorio ../'
-                'fijate si existe ../archivo.txt'
+                'leé tools/calculator.py'
+                'qué archivos hay dentro de tools?'
+                'existe existente.py?'
+                'Creá lab/test_workspace.txt con el texto "workspace test".'
+                'leé ../../archivo.txt.'
             )
         )
     )

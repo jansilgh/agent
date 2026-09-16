@@ -38,7 +38,15 @@ class ToolRegistry:
                 schema=tool.parameters
             )
 
-            result = tool.function(**arguments)
+            if set(tool.dependencies) & set(arguments):
+                raise ValueError(
+                    'Tool arguments conflict with tool dependencies.'
+                )
+
+            result = tool.function(
+                **tool.dependencies,
+                **arguments
+            )
 
             return ToolResult(
                 successful=True,

@@ -1,5 +1,6 @@
-from dataclasses import dataclass
-from typing import Callable
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
 
 @dataclass
 class Tool:
@@ -7,3 +8,6 @@ class Tool:
     function: Callable
     description: str
     parameters: dict
+    dependencies: dict[str, Any] = field(
+        default_factory=dict
+    )

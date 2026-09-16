@@ -2,21 +2,26 @@ from infra.workspace import Workspace
 from domain.tool import Tool
 
 
+def list_directory(
+    path: str = '.',
+    workspace: Workspace | None = None
+) -> list[str]:
+    if workspace is None:
+        raise ValueError('Workspace dependency is required.')
+
+    directory = workspace.resolve(path)
+
+    if not directory.is_dir():
+        raise ValueError(
+            f'Directory not found: {path}'
+        )
+
+    return [
+        item.name
+        for item in directory.iterdir()
+    ]
+
 def create_list_directory_tool(workspace: Workspace) -> Tool:
-
-    def list_directory(path: str = '.') -> list[str]:
-        directory = workspace.resolve(path)
-
-        if not directory.is_dir():
-            raise ValueError(
-                f'Directory not found: {path}'
-            )
-
-        return [
-            item.name
-            for item in directory.iterdir()
-        ]
-
     return Tool(
         name='list_directory',
         function=list_directory,
@@ -31,5 +36,8 @@ def create_list_directory_tool(workspace: Workspace) -> Tool:
             },
             'required': [],
             'additionalProperties': False,
+        },
+        dependencies={
+            'workspace': workspace
         }
     )

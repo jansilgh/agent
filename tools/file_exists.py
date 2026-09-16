@@ -2,13 +2,16 @@ from infra.workspace import Workspace
 from domain.tool import Tool
 
 
+def file_exists(
+    path: str,
+    workspace: Workspace
+) -> bool:
+    file_path = workspace.resolve(path)
+
+    return file_path.exists()
+
+
 def create_file_exists_tool(workspace: Workspace) -> Tool:
-
-    def file_exists(path: str) -> bool:
-        file_path = workspace.resolve(path)
-
-        return file_path.exists()
-
     return Tool(
         name='file_exists',
         function=file_exists,
@@ -23,5 +26,8 @@ def create_file_exists_tool(workspace: Workspace) -> Tool:
             },
             'required': ['path'],
             'additionalProperties': False,
+        },
+        dependencies={
+            'workspace': workspace
         }
     )

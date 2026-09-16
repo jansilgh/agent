@@ -2,23 +2,27 @@ from infra.workspace import Workspace
 from domain.tool import Tool
 
 
+def write_file(
+    path: str,
+    content: str,
+    workspace: Workspace
+) -> str:
+    file_path = workspace.resolve(path)
+
+    file_path.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    file_path.write_text(
+        content,
+        encoding='utf-8'
+    )
+
+    return f'File written successfully: {path}'
+
+
 def create_write_file_tool(workspace: Workspace) -> Tool:
-
-    def write_file(path: str, content: str) -> str:
-        file_path = workspace.resolve(path)
-
-        file_path.parent.mkdir(
-            parents=True,
-            exist_ok=True
-        )
-
-        file_path.write_text(
-            content,
-            encoding='utf-8'
-        )
-
-        return f'File written successfully: {path}'
-
     return Tool(
         name='write_file',
         function=write_file,
@@ -37,5 +41,8 @@ def create_write_file_tool(workspace: Workspace) -> Tool:
             },
             'required': ['path', 'content'],
             'additionalProperties': False,
+        },
+        dependencies={
+            'workspace': workspace
         }
     )
