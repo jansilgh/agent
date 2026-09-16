@@ -1,12 +1,7 @@
 from dataclasses import dataclass
 
+from domain.tool_call import ToolCall
 from domain.file import File
-
-@dataclass
-class ToolCall:
-    id: str
-    name: str
-    arguments: dict
 
 @dataclass
 class SystemMessage:

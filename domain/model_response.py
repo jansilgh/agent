@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from domain.message import ToolCall
+from domain.tool_call import ToolCall
 
 
 @dataclass

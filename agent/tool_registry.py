@@ -1,8 +1,7 @@
 from jsonschema import validate
-import json
 
 from domain.tool import Tool
-from domain.message import ToolCall
+from domain.tool_call import ToolCall
 from domain.tool_result import ToolResult
 from agent.tool_result_formatter import ToolResultFormatter
 

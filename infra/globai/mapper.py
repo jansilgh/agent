@@ -1,12 +1,12 @@
 import json
 
 from domain.tool import Tool
+from domain.tool_call import ToolCall
 from domain.message import (
     SystemMessage,
     UserMessage,
     AssistantMessage,
     ToolMessage,
-    ToolCall,
     Message
 )
 
