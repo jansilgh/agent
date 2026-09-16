@@ -1,4 +1,5 @@
 import json
+import base64
 
 from domain.tool import Tool
 from domain.tool_call import ToolCall
@@ -37,7 +38,10 @@ class GlobAIMapper:
                     content.append(
                         {
                             'type': 'image_url',
-                            'image_url': file.to_data_url(),
+                            'image_url': (
+                                f'data:{file.mime_type};base64,'
+                                f'{base64.b64encode(file.read_bytes()).decode("utf-8")}'
+                            ),
                         }
                     )
 

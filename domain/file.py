@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 from pathlib import Path
 import mimetypes
-import base64
 
 @dataclass
 class File:
@@ -24,13 +23,3 @@ class File:
 
     def read_bytes(self):
         return self.path.read_bytes()
-
-    def read_base64(self):
-        return base64.b64encode(
-            self.read_bytes()
-        ).decode('utf-8')
-
-    def to_data_url(self):
-        return (
-            f'data:{self.mime_type};base64,{self.read_base64()}'
-        )

@@ -4,7 +4,7 @@ from domain.model_config import ModelConfig
 from infra.globai.client import GlobAIClient
 from agent.main_agent import MainAgent
 from agent.tool_registry import ToolRegistry
-# from domain.file import File
+from domain.file import File
 from infra.workspace import Workspace
 
 from tools.file_reader import create_read_file_tool
@@ -44,18 +44,18 @@ def main():
         ),
     )
 
-    """images = [
+    images = [
         File(
             Path('lab/files/elgato.jpg')
         ),
         File(
             Path('lab/files/el_chat2.jpg')
         )
-    ]"""
+    ]
 
-    """print(
+    print(
         agent.run(
-            text_content='calculá 137*731*5, contame algo curioso sobre los números involucrados,y describí las imágenes',
+            text_content='describí las imágenes',
             files_content=images
         )
     )
@@ -63,15 +63,16 @@ def main():
         agent.run(
             text_content='sind die Katzen schön?'
         )
-    )"""
+    )
 
-    print(
+    """print(
         agent.run(
             text_content=(
-                'podés realizar búsquedas en internet?'
+                'calculá 137*731'
+                'buscá el archivo github-api.json'
             )
         )
-    )
+    )"""
 
 if __name__ == '__main__':
     main()
