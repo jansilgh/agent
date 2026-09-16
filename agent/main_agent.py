@@ -57,9 +57,7 @@ class MainAgent:
                     tool_content = result.content
                     print(f'Result: {tool_content}')
                 else:
-                    tool_content = (
-                        f'Tool execution failed: {result.error}'
-                    )
+                    tool_content = f'ERROR: {result.error}'
                     print(f'Error: {result.error}')
 
                 self.conversation.add_tool_result(

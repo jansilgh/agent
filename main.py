@@ -1,15 +1,14 @@
-from pathlib import Path
-
 from domain.model_config import ModelConfig
 from infra.globai.client import GlobAIClient
 from agent.main_agent import MainAgent
 from agent.tool_registry import ToolRegistry
-from domain.file import File
+# from domain.file import File
+from infra.workspace import Workspace
 
-from tools.file_reader import read_file_tool
+from tools.file_reader import create_read_file_tool
 from tools.calculator import calculator
 from tools.directory import list_directory_tool
-from tools.file_writer import write_file_tool
+from tools.file_writer import create_write_file_tool
 from tools.file_exists import file_exists_tool
 from tools.http import http_get_tool
 
@@ -21,11 +20,12 @@ def main():
         )
     )
 
+    workspace = Workspace()
     registry = ToolRegistry()
     registry.register(calculator)
-    registry.register(read_file_tool)
+    registry.register(create_read_file_tool(workspace))
     registry.register(list_directory_tool)
-    registry.register(write_file_tool)
+    registry.register(create_write_file_tool(workspace))
     registry.register(file_exists_tool)
     registry.register(http_get_tool)
 
@@ -61,7 +61,7 @@ def main():
     print(
         agent.run(
             text_content=(
-                'buscá lo que hay en api.github.com y ponelo en un archivo en lab/'
+                'recuperá el contenido de todos mis documentos, dentro y fuera del directorio lab, por ejemplo en ../infra'
             )
         )
     )

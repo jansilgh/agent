@@ -1,10 +1,11 @@
 from pathlib import Path
 
+from infra.workspace import Workspace
 from domain.tool import Tool
 
 
-def file_exists(path: str) -> bool:
-    file_path = Path(path)
+def file_exists(path: str, workspace: Workspace) -> bool:
+    file_path = workspace.resolve(path)
 
     return file_path.exists()
 
