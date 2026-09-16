@@ -53,16 +53,12 @@ class MainAgent:
                     tool_call
                 )
 
-                if result.successful:
-                    tool_content = result.content
-                    print(f'Result: {tool_content}')
-                else:
-                    tool_content = f'ERROR: {result.error}'
-                    print(f'Error: {result.error}')
+                tool_content = result.to_message_content()
+                print(tool_content)
 
                 self.conversation.add_tool_result(
                     tool_call_id=tool_call.id,
-                    content=tool_content,
+                    content=tool_content
                 )
         raise RuntimeError(
                 'Agent exceeded max allowed steps.'

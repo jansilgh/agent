@@ -23,7 +23,8 @@ def main():
     )
 
     workspace = Workspace(
-        Path(__file__).parent
+        # Path(__file__).parent
+        'lab'
     )
     registry = ToolRegistry()
     registry.register(calculator)
@@ -65,11 +66,10 @@ def main():
     print(
         agent.run(
             text_content=(
-                'leé tools/calculator.py'
-                'qué archivos hay dentro de tools?'
-                'existe existente.py?'
-                'Creá lab/test_workspace.txt con el texto "workspace test".'
-                'leé ../../archivo.txt.'
+                'calculá 137*731'
+                'recuperá los archivos en el directorio files'
+                'recupera los archivos en el directorio ../tools'
+                'hacé un md con contenido hola en .'
             )
         )
     )

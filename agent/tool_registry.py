@@ -1,12 +1,15 @@
 from jsonschema import validate
+import json
 
 from domain.tool import Tool
 from domain.message import ToolCall
 from domain.tool_result import ToolResult
+from agent.tool_result_formatter import ToolResultFormatter
 
 class ToolRegistry:
     def __init__(self):
         self._tools: dict[str, Tool] = {}
+        self.result_formatter = ToolResultFormatter()
 
     def register(self, tool: Tool) -> None:
         self._tools[tool.name] = tool
@@ -48,9 +51,14 @@ class ToolRegistry:
                 **arguments
             )
 
+            formatted_result = self.result_formatter.format(
+                tool,
+                result
+            )
+
             return ToolResult(
                 successful=True,
-                content=str(result)
+                content=formatted_result
             )
 
         except Exception as e:
