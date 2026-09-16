@@ -12,6 +12,7 @@ from tools.calculator import calculator
 from tools.directory import create_list_directory_tool
 from tools.file_writer import create_write_file_tool
 from tools.file_exists import create_file_exists_tool
+from tools.json_reader import create_read_json_tool
 from tools.http import http_get_tool
 
 def main():
@@ -32,6 +33,7 @@ def main():
     registry.register(create_list_directory_tool(workspace))
     registry.register(create_write_file_tool(workspace))
     registry.register(create_file_exists_tool(workspace))
+    registry.register(create_read_json_tool(workspace))
     registry.register(http_get_tool)
 
     agent = MainAgent(
@@ -66,10 +68,7 @@ def main():
     print(
         agent.run(
             text_content=(
-                'calculá 137*731'
-                'recuperá los archivos en el directorio files'
-                'recupera los archivos en el directorio ../tools'
-                'hacé un md con contenido hola en .'
+                'leé github-api.json con la herramienta de lectura de JSONs y comentá su contenido'
             )
         )
     )

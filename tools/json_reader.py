@@ -4,30 +4,30 @@ from infra.workspace import Workspace
 from domain.tool import Tool
 
 
+def read_json(path: str, workspace: Workspace):
+    file_path = workspace.resolve(path)
+
+    if not file_path.is_file():
+        raise ValueError(
+            f'File not found: {path}'
+        )
+
+    try:
+        with file_path.open(
+            'r',
+            encoding='utf-8'
+        ) as file:
+            data = json.load(file)
+
+    except json.JSONDecodeError as e:
+        raise ValueError(
+            f'Invalid JSON in {path}: {e}'
+        )
+
+    return data
+
+
 def create_read_json_tool(workspace: Workspace) -> Tool:
-
-    def read_json(path: str):
-        file_path = workspace.resolve(path)
-
-        if not file_path.is_file():
-            raise ValueError(
-                f'File not found: {path}'
-            )
-
-        try:
-            with file_path.open(
-                'r',
-                encoding='utf-8'
-            ) as file:
-                data = json.load(file)
-
-        except json.JSONDecodeError as e:
-            raise ValueError(
-                f'Invalid JSON in {path}: {e}'
-            )
-
-        return data
-
     return Tool(
         name='read_json',
         function=read_json,
@@ -42,5 +42,8 @@ def create_read_json_tool(workspace: Workspace) -> Tool:
             },
             'required': ['path'],
             'additionalProperties': False,
+        },
+        dependencies={
+            'workspace': workspace
         }
     )
