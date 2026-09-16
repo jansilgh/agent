@@ -1,3 +1,4 @@
+from domain.message import ToolCall
 from domain.model import Model
 from agent.conversation import Conversation
 
@@ -16,6 +17,28 @@ class MainAgent:
         self.conversation = Conversation(
             system_prompt=system_prompt,
         )
+
+    def _execute_tool_calls(self, tool_calls: list[ToolCall]):
+        for tool_call in tool_calls:
+
+            print(f'Executing tool {tool_call.name}')
+            print(f'Arguments: {tool_call.arguments}')
+
+            result = self.tool_registry.execute_tool_call(
+                tool_call
+            )
+
+            tool_content = result.to_message_content()
+
+            if result.successful:
+                print(f'Result: {tool_content}')
+            else:
+                print(f'Error: {result.error}')
+
+            self.conversation.add_tool_result(
+                tool_call_id=tool_call.id,
+                content=tool_content,
+            )
 
     def run(self, text_content=None, files_content=None):
         self.conversation.add_user_message(
@@ -44,22 +67,8 @@ class MainAgent:
                 response.tool_calls,
             )
 
-            for tool_call in response.tool_calls:
+            self._execute_tool_calls(response.tool_calls)
 
-                print(f'Executing tool {tool_call.name}')
-                print(f'Arguments: {tool_call.arguments}')
-
-                result = self.tool_registry.execute_tool_call(
-                    tool_call
-                )
-
-                tool_content = result.to_message_content()
-                print(tool_content)
-
-                self.conversation.add_tool_result(
-                    tool_call_id=tool_call.id,
-                    content=tool_content
-                )
         raise RuntimeError(
                 'Agent exceeded max allowed steps.'
         )
