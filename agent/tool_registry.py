@@ -38,7 +38,7 @@ class ToolRegistry:
         try:
             validate(
                 instance=arguments,
-                schema=tool.parameters
+                schema=tool.parameters_schema
             )
 
             if set(tool.dependencies) & set(arguments):

@@ -54,7 +54,7 @@ calculator = Tool(
     name='calculator',
     function=calculate,
     description='Calculate mathematical expressions.',
-    parameters={
+    parameters_schema={
         'type': 'object',
         'properties': {
             'expression': {

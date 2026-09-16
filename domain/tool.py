@@ -7,7 +7,7 @@ class Tool:
     name: str
     function: Callable
     description: str
-    parameters: dict
+    parameters_schema: dict
     dependencies: dict[str, Any] = field(
         default_factory=dict
     )

@@ -20,7 +20,7 @@ def create_read_file_tool(workspace: Workspace) -> Tool:
         name='read_file',
         function=read_file,
         description='Read the text contents of a file inside the workspace.',
-        parameters={
+        parameters_schema={
             'type': 'object',
             'properties': {
                 'path': {

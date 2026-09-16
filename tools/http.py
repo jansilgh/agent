@@ -18,7 +18,7 @@ http_get_tool = Tool(
     name='http_get',
     function=http_get,
     description='Retrieve the contents of a URL using an HTTP GET request.',
-    parameters={
+    parameters_schema={
         'type': 'object',
         'properties': {
             'url': {

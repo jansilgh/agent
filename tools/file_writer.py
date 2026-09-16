@@ -27,7 +27,7 @@ def create_write_file_tool(workspace: Workspace) -> Tool:
         name='write_file',
         function=write_file,
         description='Create or overwrite a text file inside the workspace.',
-        parameters={
+        parameters_schema={
             'type': 'object',
             'properties': {
                 'path': {

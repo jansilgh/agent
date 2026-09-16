@@ -32,7 +32,7 @@ def create_read_json_tool(workspace: Workspace) -> Tool:
         name='read_json',
         function=read_json,
         description='Read and parse a JSON file inside the workspace.',
-        parameters={
+        parameters_schema={
             'type': 'object',
             'properties': {
                 'path': {

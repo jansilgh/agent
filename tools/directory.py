@@ -26,7 +26,7 @@ def create_list_directory_tool(workspace: Workspace) -> Tool:
         name='list_directory',
         function=list_directory,
         description='List the files and directories inside a directory in the workspace.',
-        parameters={
+        parameters_schema={
             'type': 'object',
             'properties': {
                 'path': {

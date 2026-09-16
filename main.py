@@ -68,7 +68,7 @@ def main():
     print(
         agent.run(
             text_content=(
-                'leé github-api.json con la herramienta de lectura de JSONs y comentá su contenido'
+                'podés realizar búsquedas en internet?'
             )
         )
     )

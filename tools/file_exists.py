@@ -16,7 +16,7 @@ def create_file_exists_tool(workspace: Workspace) -> Tool:
         name='file_exists',
         function=file_exists,
         description='Check whether a file or directory exists inside the workspace.',
-        parameters={
+        parameters_schema={
             'type': 'object',
             'properties': {
                 'path': {
