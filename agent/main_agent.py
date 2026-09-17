@@ -42,8 +42,8 @@ class MainAgent:
 
     def run(self, text_content=None, files_content=None):
         self.conversation.add_user_message(
-            text_content=text_content,
-            files_content=files_content,
+            text=text_content,
+            files=files_content,
         )
 
         for step in range(self.max_steps):

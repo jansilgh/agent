@@ -1,3 +1,4 @@
+from domain.file import File
 from domain.message import (
     Message,
     SystemMessage,
@@ -17,11 +18,15 @@ class Conversation:
                 )
             )
 
-    def add_user_message(self, text_content=None, files_content=None):
+    def add_user_message(
+            self,
+            text: str | None = None,
+            files: list[File] | None = None
+    ):
         self.messages.append(
             UserMessage(
-                text=text_content,
-                files=files_content or []
+                text=text,
+                files=files or []
             )
         )
 
@@ -42,4 +47,4 @@ class Conversation:
         )
 
     def get_messages(self) -> list[Message]:
-        return self.messages
+        return self.messages.copy()
