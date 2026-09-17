@@ -1,6 +1,7 @@
 from domain.message import ToolCall
 from domain.model import Model
 from agent.conversation import Conversation
+from domain.file import File
 
 class MainAgent:
     def __init__(
@@ -40,10 +41,14 @@ class MainAgent:
                 content=tool_content,
             )
 
-    def run(self, text_content=None, files_content=None):
+    def run(
+            self,
+            text: str | None = None,
+            files: list[File] | None = None
+    ):
         self.conversation.add_user_message(
-            text=text_content,
-            files=files_content,
+            text=text,
+            files=files,
         )
 
         for step in range(self.max_steps):
