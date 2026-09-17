@@ -29,11 +29,11 @@ class MainAgent:
                 tool_call
             )
 
-            tool_content = result.to_message_content()
-
             if result.successful:
+                tool_content = result.content
                 print(f'Result: {tool_content}')
             else:
+                tool_content = f'ERROR: {result.error}'
                 print(f'Error: {result.error}')
 
             self.conversation.add_tool_result(

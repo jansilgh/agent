@@ -55,13 +55,13 @@ def main():
 
     print(
         agent.run(
-            text='describí las imágenes',
+            text='describí cada imagen',
             files=images
         )
     )
     print(
         agent.run(
-            text='sind die Katzen schön?'
+            text='wie viele Katzen sind das?'
         )
     )
 
