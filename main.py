@@ -6,6 +6,7 @@ from agent.main_agent import MainAgent
 from agent.tool_registry import ToolRegistry
 from domain.file import File
 from infra.workspace import Workspace
+from agent.conversation import Conversation
 
 from tools.file_reader import create_read_file_tool
 from tools.calculator import calculator
@@ -39,6 +40,9 @@ def main():
     agent = MainAgent(
         model=client,
         tool_registry=registry,
+    )
+
+    conversation = Conversation(
         system_prompt=(
             'You are a helpful assistant.\nUse tools when needed.'
         ),
@@ -55,24 +59,17 @@ def main():
 
     print(
         agent.run(
+            conversation=conversation,
             text='describí cada imagen',
             files=images
         )
     )
     print(
         agent.run(
+            conversation=conversation,
             text='wie viele Katzen sind das?'
         )
     )
-
-    """print(
-        agent.run(
-            text_content=(
-                'calculá 137*731'
-                'buscá el archivo github-api.json'
-            )
-        )
-    )"""
 
 if __name__ == '__main__':
     main()

@@ -8,18 +8,17 @@ class MainAgent:
             self,
             model: Model,
             tool_registry,
-            system_prompt=None,
             max_steps=10
     ):
         self.model = model
         self.max_steps = max_steps
         self.tool_registry = tool_registry
 
-        self.conversation = Conversation(
-            system_prompt=system_prompt,
-        )
-
-    def _execute_tool_calls(self, tool_calls: list[ToolCall]):
+    def _execute_tool_calls(
+            self,
+            tool_calls: list[ToolCall],
+            conversation: Conversation
+    ):
         for tool_call in tool_calls:
 
             print(f'Executing tool {tool_call.name}')
@@ -36,17 +35,19 @@ class MainAgent:
                 tool_content = f'ERROR: {result.error}'
                 print(f'Error: {result.error}')
 
-            self.conversation.add_tool_result(
+            conversation.add_tool_result(
                 tool_call_id=tool_call.id,
                 content=tool_content,
             )
 
     def run(
             self,
+            conversation: Conversation,
             text: str | None = None,
             files: list[File] | None = None
     ):
-        self.conversation.add_user_message(
+
+        conversation.add_user_message(
             text=text,
             files=files,
         )
@@ -56,23 +57,23 @@ class MainAgent:
             print(f"{'='*10} Agent step {step + 1} {'='*10}")
 
             response = self.model.chat(
-                messages=self.conversation.get_messages(),
+                messages=conversation.get_messages(),
                 tools=self.tool_registry.get_all()
             )
 
             if not response.tool_calls:
-                self.conversation.add_assistant_message(
+                conversation.add_assistant_message(
                     response.content
                 )
 
                 return response.content
 
-            self.conversation.add_assistant_message(
+            conversation.add_assistant_message(
                 response.content,
                 response.tool_calls,
             )
 
-            self._execute_tool_calls(response.tool_calls)
+            self._execute_tool_calls(response.tool_calls, conversation)
 
         raise RuntimeError(
                 'Agent exceeded max allowed steps.'
