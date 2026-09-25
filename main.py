@@ -53,5 +53,12 @@ def main():
         )
     )
 
+    print(
+        agent.run(
+            conversation=conversation,
+            text='what did you just do? tell me some curiosity about the topics involved'
+        )
+    )
+
 if __name__ == '__main__':
     main()
