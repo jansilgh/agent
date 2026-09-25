@@ -2,40 +2,37 @@ from pathlib import Path
 
 from domain.model_config import ModelConfig
 from infra.globai.client import GlobAIClient
+from infra.gemini.client import GeminiClient
 from agent.main_agent import MainAgent
 from agent.tool_registry import ToolRegistry
-from domain.file import File
+# from domain.file import File
 from infra.workspace import Workspace
 from agent.conversation import Conversation
 
-from tools.file_reader import create_read_file_tool
+# from tools.file_reader import create_read_file_tool
 from tools.calculator import calculator
-from tools.directory import create_list_directory_tool
-from tools.file_writer import create_write_file_tool
-from tools.file_exists import create_file_exists_tool
-from tools.json_reader import create_read_json_tool
-from tools.http import http_get_tool
+# from tools.directory import create_list_directory_tool
+# from tools.file_writer import create_write_file_tool
+# from tools.file_exists import create_file_exists_tool
+# from tools.json_reader import create_read_json_tool
+# from tools.http import http_get_tool
 
 def main():
-
-    client = GlobAIClient(
+    client = GeminiClient(
         config=ModelConfig(
-            model_name='openai/gpt-5.6-luna'
+            model_name='gemini-3.5-flash-lite'
         )
     )
+#    client = GlobAIClient(
+#        config=ModelConfig(
+#            model_name='openai/gpt-5.6-luna'
+#        )
+#    )
 
-    workspace = Workspace(
-        # Path(__file__).parent
-        'lab'
-    )
+    workspace = Workspace('lab')
+
     registry = ToolRegistry()
     registry.register(calculator)
-    registry.register(create_read_file_tool(workspace))
-    registry.register(create_list_directory_tool(workspace))
-    registry.register(create_write_file_tool(workspace))
-    registry.register(create_file_exists_tool(workspace))
-    registry.register(create_read_json_tool(workspace))
-    registry.register(http_get_tool)
 
     agent = MainAgent(
         model=client,
@@ -44,30 +41,15 @@ def main():
 
     conversation = Conversation(
         system_prompt=(
-            'You are a helpful assistant.\nUse tools when needed.'
+            'You are a helpful assistant.\n'
+            'Use tools when needed.'
         ),
     )
-
-    images = [
-        File(
-            Path('lab/files/elgato.jpg')
-        ),
-        File(
-            Path('lab/files/el_chat2.jpg')
-        )
-    ]
 
     print(
         agent.run(
             conversation=conversation,
-            text='describí cada imagen',
-            files=images
-        )
-    )
-    print(
-        agent.run(
-            conversation=conversation,
-            text='wie viele Katzen sind das?'
+            text='Calculate 137*731'
         )
     )
 

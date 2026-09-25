@@ -16,10 +16,12 @@ class UserMessage:
 class AssistantMessage:
     content: str | None
     tool_calls: list[ToolCall]
+    metadata: dict | None = None
 
 @dataclass
 class ToolMessage:
     tool_call_id: str
+    tool_name: str
     content: str
 
 Message = (

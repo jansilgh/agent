@@ -37,6 +37,7 @@ class MainAgent:
 
             conversation.add_tool_result(
                 tool_call_id=tool_call.id,
+                tool_name=tool_call.name,
                 content=tool_content,
             )
 
@@ -71,6 +72,7 @@ class MainAgent:
             conversation.add_assistant_message(
                 response.content,
                 response.tool_calls,
+                response.metadata
             )
 
             self._execute_tool_calls(response.tool_calls, conversation)

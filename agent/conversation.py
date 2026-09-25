@@ -30,18 +30,30 @@ class Conversation:
             )
         )
 
-    def add_assistant_message(self, content, tool_calls=None):
+    def add_assistant_message(
+            self,
+            content,
+            tool_calls=None,
+            metadata=None
+    ):
         self.messages.append(
             AssistantMessage(
                 content=content,
                 tool_calls=tool_calls or [],
+                metadata=metadata
             )
         )
 
-    def add_tool_result(self, tool_call_id, content):
+    def add_tool_result(
+            self,
+            tool_call_id,
+            tool_name,
+            content
+    ):
         self.messages.append(
             ToolMessage(
                 tool_call_id=tool_call_id,
+                tool_name=tool_name,
                 content=content,
             )
         )
