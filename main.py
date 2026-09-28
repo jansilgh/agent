@@ -1,13 +1,14 @@
 from pathlib import Path
 
+from agent.tool_registry import ToolRegistry
+from agent.conversation import Conversation
+from agent.context import ContextBuilder
+from agent.main_agent import MainAgent
 from domain.model_config import ModelConfig
+# from domain.file import File
 from infra.globai.client import GlobAIClient
 from infra.gemini.client import GeminiClient
-from agent.main_agent import MainAgent
-from agent.tool_registry import ToolRegistry
-# from domain.file import File
 from infra.workspace import Workspace
-from agent.conversation import Conversation
 
 # from tools.file_reader import create_read_file_tool
 from tools.calculator import calculator
@@ -34,9 +35,12 @@ def main():
     registry = ToolRegistry()
     registry.register(calculator)
 
+    context_builder = ContextBuilder()
+
     agent = MainAgent(
         model=client,
         tool_registry=registry,
+        context_builder=context_builder,
     )
 
     conversation = Conversation(

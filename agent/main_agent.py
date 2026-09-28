@@ -1,18 +1,22 @@
+from agent.conversation import Conversation
+from agent.tool_registry import ToolRegistry
+from agent.context import ContextBuilder
 from domain.message import ToolCall
 from domain.model import Model
-from agent.conversation import Conversation
 from domain.file import File
 
 class MainAgent:
     def __init__(
             self,
             model: Model,
-            tool_registry,
+            tool_registry: ToolRegistry,
+            context_builder: ContextBuilder,
             max_steps=10
     ):
         self.model = model
         self.max_steps = max_steps
         self.tool_registry = tool_registry
+        self.context_builder = context_builder
 
     def _execute_tool_calls(
             self,
@@ -57,8 +61,12 @@ class MainAgent:
 
             print(f"{'='*10} Agent step {step + 1} {'='*10}")
 
+            context = self.context_builder.build(
+                conversation
+            )
+
             response = self.model.chat(
-                messages=conversation.get_messages(),
+                messages=context,
                 tools=self.tool_registry.get_all()
             )
 
