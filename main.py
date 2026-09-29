@@ -46,14 +46,15 @@ def main():
     conversation = Conversation(
         system_prompt=(
             'You are a helpful assistant.\n'
-            'Use tools when needed.'
+            'Use tools when needed.\n'
+            'Your responses are read in a CMD console. Use ANSI escape sequences, not Markdown as you normally would..'
         ),
     )
 
     print(
         agent.run(
             conversation=conversation,
-            text='Calculate 137*731'
+            text='What does \\lim_{n\\rightarrow\\infty}\\sum_{i=0}^{n}\\frac{1}{i^{2}} apparently converge to if you perform enough calculations?'
         )
     )
 
