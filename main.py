@@ -54,14 +54,7 @@ def main():
     print(
         agent.run(
             conversation=conversation,
-            text='What does \\lim_{n\\rightarrow\\infty}\\sum_{i=0}^{n}\\frac{1}{i^{2}} apparently converge to if you perform enough calculations?'
-        )
-    )
-
-    print(
-        agent.run(
-            conversation=conversation,
-            text='what did you just do? tell me some curiosity about the topics involved'
+            text='spam 10 arbitrary tool calls'
         )
     )
 
