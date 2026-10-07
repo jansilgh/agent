@@ -1,22 +1,17 @@
 from pathlib import Path
 
+from agent.main_agent import MainAgent
 from agent.tool_registry import ToolRegistry
 from agent.conversation import Conversation
+from agent.tool_factory import create_default_tool_registry
 from agent.context import ContextBuilder
-from agent.main_agent import MainAgent
 from domain.model_config import ModelConfig
 # from domain.file import File
 from infra.globai.client import GlobAIClient
 from infra.gemini.client import GeminiClient
 from infra.workspace import Workspace
+from tools.http import http_get_tool
 
-# from tools.file_reader import create_read_file_tool
-from tools.calculator import calculator
-# from tools.directory import create_list_directory_tool
-# from tools.file_writer import create_write_file_tool
-# from tools.file_exists import create_file_exists_tool
-# from tools.json_reader import create_read_json_tool
-# from tools.http import http_get_tool
 
 def main():
     client = GeminiClient(
@@ -32,8 +27,11 @@ def main():
 
     workspace = Workspace('lab')
 
-    registry = ToolRegistry()
-    registry.register(calculator)
+    registry = create_default_tool_registry(
+        workspace=workspace,
+    )
+
+    registry.register(http_get_tool)
 
     context_builder = ContextBuilder()
 
@@ -41,20 +39,20 @@ def main():
         model=client,
         tool_registry=registry,
         context_builder=context_builder,
+        max_steps=20
     )
 
     conversation = Conversation(
         system_prompt=(
             'You are a helpful assistant.\n'
-            'Use tools when needed.\n'
-            'Your responses are read in a CMD console. Use ANSI escape sequences, not Markdown as you normally would..'
+            'Use tools when needed.'
         ),
     )
 
     print(
         agent.run(
             conversation=conversation,
-            text='spam 10 arbitrary tool calls'
+            text='what time is it now in Montevideo? Put it in /output'
         )
     )
 
