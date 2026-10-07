@@ -1,6 +1,8 @@
 from agent.conversation import Conversation
 from agent.tool_registry import ToolRegistry
 from agent.context import ContextBuilder
+from agent.agent_observer import AgentObserver
+from agent.console_observer import ConsoleAgentObserver
 from domain.message import ToolCall
 from domain.model import Model
 from domain.file import File
@@ -11,12 +13,17 @@ class MainAgent:
             model: Model,
             tool_registry: ToolRegistry,
             context_builder: ContextBuilder,
-            max_steps=10
+            max_steps=10,
+            observer: AgentObserver | None = None
     ):
         self.model = model
         self.max_steps = max_steps
         self.tool_registry = tool_registry
         self.context_builder = context_builder
+        self.observer = (
+                observer
+                or ConsoleAgentObserver()
+        )
 
     def _execute_tool_calls(
             self,
@@ -25,19 +32,23 @@ class MainAgent:
     ):
         for tool_call in tool_calls:
 
-            print(f'Executing tool {tool_call.name}')
-            print(f'Arguments: {tool_call.arguments}')
+            self.observer.on_tool_started(
+                tool_call
+            )
 
             result = self.tool_registry.execute_tool_call(
                 tool_call
             )
 
+            self.observer.on_tool_finished(
+                tool_call,
+                result
+            )
+
             if result.successful:
                 tool_content = result.content
-                print(f'Result: {tool_content}')
             else:
                 tool_content = f'ERROR: {result.error}'
-                print(f'Error: {result.error}')
 
             conversation.add_tool_result(
                 tool_call_id=tool_call.id,
@@ -51,6 +62,7 @@ class MainAgent:
             text: str | None = None,
             files: list[File] | None = None
     ):
+        self.observer.on_agent_started()
 
         conversation.add_user_message(
             text=text,
@@ -59,7 +71,9 @@ class MainAgent:
 
         for step in range(self.max_steps):
 
-            print(f"{'='*10} Agent step {step + 1} {'='*10}")
+            self.observer.on_step_started(
+                step + 1
+            )
 
             context = self.context_builder.build(
                 conversation
@@ -75,13 +89,11 @@ class MainAgent:
                     response.content
                 )
 
-                return response.content
+                self.observer.on_agent_finished(
+                    response
+                )
 
-            conversation.add_assistant_message(
-                response.content,
-                response.tool_calls,
-                response.metadata
-            )
+                return response.content
 
             self._execute_tool_calls(response.tool_calls, conversation)
 
