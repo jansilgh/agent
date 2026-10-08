@@ -5,6 +5,7 @@ from agent.tool_registry import ToolRegistry
 from agent.conversation import Conversation
 from agent.tool_factory import create_default_tool_registry
 from agent.context import ContextBuilder
+from domain.agent_run_result import AgentRunStatus
 from domain.model_config import ModelConfig
 # from domain.file import File
 from infra.globai.client import GlobAIClient
@@ -39,7 +40,7 @@ def main():
         model=client,
         tool_registry=registry,
         context_builder=context_builder,
-        max_steps=20
+        max_steps=30
     )
 
     conversation = Conversation(
@@ -54,7 +55,8 @@ def main():
         text='what time is it now in Montevideo? Put it in /output'
     )
 
-    print(result.response)
+    if result.status == AgentRunStatus.COMPLETED:
+        print(result.response)
 
 if __name__ == '__main__':
     main()

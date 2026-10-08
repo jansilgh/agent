@@ -6,7 +6,8 @@ from agent.console_observer import ConsoleAgentObserver
 from domain.message import ToolCall
 from domain.model import Model
 from domain.file import File
-from domain.agent_run_result import AgentRunResult
+from domain.agent_run_result import AgentRunResult, AgentRunStatus
+
 
 class MainAgent:
     def __init__(
@@ -72,6 +73,7 @@ class MainAgent:
                 return AgentRunResult(
                     response=response.content or '',
                     step_count=step + 1,
+                    status=AgentRunStatus.COMPLETED,
                     tool_calls=tool_calls,
                     tool_errors=tool_errors,
                 )
@@ -89,8 +91,16 @@ class MainAgent:
                 tool_errors,
             )
 
-        raise RuntimeError(
-                'Agent exceeded max allowed steps.'
+        self.observer.on_agent_stopped(
+            status=AgentRunStatus.MAX_STEPS_REACHED,
+        )
+
+        return AgentRunResult(
+            response=None,
+            step_count=self.max_steps,
+            status=AgentRunStatus.MAX_STEPS_REACHED,
+            tool_calls=tool_calls,
+            tool_errors=tool_errors,
         )
 
     def _execute_tool_calls(
