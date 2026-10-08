@@ -16,6 +16,10 @@ class MainAgent:
             max_steps=10,
             observer: AgentObserver | None = None
     ):
+        if max_steps <= 0:
+            raise ValueError(
+                'max_steps must be positive.'
+            )
         self.model = model
         self.max_steps = max_steps
         self.tool_registry = tool_registry
@@ -95,7 +99,16 @@ class MainAgent:
 
                 return response.content
 
-            self._execute_tool_calls(response.tool_calls, conversation)
+            conversation.add_assistant_message(
+                response.content,
+                response.tool_calls,
+                response.metadata
+            )
+
+            self._execute_tool_calls(
+                response.tool_calls,
+                conversation
+            )
 
         raise RuntimeError(
                 'Agent exceeded max allowed steps.'
