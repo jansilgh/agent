@@ -49,12 +49,12 @@ def main():
         ),
     )
 
-    print(
-        agent.run(
-            conversation=conversation,
-            text='what time is it now in Montevideo? Put it in /output'
-        )
+    result = agent.run(
+        conversation=conversation,
+        text='what time is it now in Montevideo? Put it in /output'
     )
+
+    print(result.response)
 
 if __name__ == '__main__':
     main()

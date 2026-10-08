@@ -6,6 +6,7 @@ from agent.console_observer import ConsoleAgentObserver
 from domain.message import ToolCall
 from domain.model import Model
 from domain.file import File
+from domain.agent_run_result import AgentRunResult
 
 class MainAgent:
     def __init__(
@@ -29,44 +30,15 @@ class MainAgent:
                 or ConsoleAgentObserver()
         )
 
-    def _execute_tool_calls(
-            self,
-            tool_calls: list[ToolCall],
-            conversation: Conversation
-    ):
-        for tool_call in tool_calls:
-
-            self.observer.on_tool_started(
-                tool_call
-            )
-
-            result = self.tool_registry.execute_tool_call(
-                tool_call
-            )
-
-            self.observer.on_tool_finished(
-                tool_call,
-                result
-            )
-
-            if result.successful:
-                tool_content = result.content
-            else:
-                tool_content = f'ERROR: {result.error}'
-
-            conversation.add_tool_result(
-                tool_call_id=tool_call.id,
-                tool_name=tool_call.name,
-                content=tool_content,
-            )
-
     def run(
             self,
             conversation: Conversation,
             text: str | None = None,
             files: list[File] | None = None
-    ):
+    ) -> AgentRunResult:
         self.observer.on_agent_started()
+        tool_calls: list[str] = []
+        tool_errors: list[str] = []
 
         conversation.add_user_message(
             text=text,
@@ -97,7 +69,12 @@ class MainAgent:
                     response
                 )
 
-                return response.content
+                return AgentRunResult(
+                    response=response.content or '',
+                    step_count=step + 1,
+                    tool_calls=tool_calls,
+                    tool_errors=tool_errors,
+                )
 
             conversation.add_assistant_message(
                 response.content,
@@ -107,9 +84,50 @@ class MainAgent:
 
             self._execute_tool_calls(
                 response.tool_calls,
-                conversation
+                conversation,
+                tool_calls,
+                tool_errors,
             )
 
         raise RuntimeError(
                 'Agent exceeded max allowed steps.'
         )
+
+    def _execute_tool_calls(
+            self,
+            tool_calls: list[ToolCall],
+            conversation: Conversation,
+            executed_tools: list[str],
+            tool_errors: list[str],
+    ):
+        for tool_call in tool_calls:
+
+            self.observer.on_tool_started(
+                tool_call
+            )
+
+            result = self.tool_registry.execute_tool_call(
+                tool_call
+            )
+
+            self.observer.on_tool_finished(
+                tool_call,
+                result
+            )
+
+            executed_tools.append(tool_call.name)
+
+            if result.successful:
+                tool_content = result.content
+            else:
+                error = (
+                    f'{tool_call.name}: {result.error}'
+                )
+                tool_errors.append(error)
+                tool_content = f'ERROR: {result.error}'
+
+            conversation.add_tool_result(
+                tool_call_id=tool_call.id,
+                tool_name=tool_call.name,
+                content=tool_content,
+            )
