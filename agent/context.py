@@ -1,3 +1,5 @@
+from operator import index
+
 from agent.conversation import Conversation
 from agent.context_policy import ContextPolicy
 from agent.context_unit import ContextUnit
@@ -24,11 +26,41 @@ class ContextBuilder:
 
     def build(
             self,
-            conversation: Conversation
+            conversation: Conversation,
+            system_instruction: str | None = None,
     ) -> list[Message]:
 
         messages = conversation.get_messages()
 
+        if system_instruction is not None:
+            system_message = SystemMessage(
+                content=system_instruction
+            )
+
+            system_indices = [
+                index
+                for index, message in enumerate(messages)
+                if isinstance(message, SystemMessage)
+            ]
+
+            if system_indices:
+                first_system_index = system_indices[0]
+
+                messages = [
+                    message
+                    for message in messages
+                    if not isinstance(message, SystemMessage)
+                ]
+
+                messages.insert(
+                    first_system_index,
+                    system_message,
+                )
+            else:
+                messages.insert(
+                    0,
+                    system_message
+                )
 
         units = self._group_messages(
             messages

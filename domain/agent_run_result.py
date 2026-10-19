@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Any
 
 class AgentRunStatus(Enum):
     COMPLETED = 'completed'
@@ -13,3 +14,5 @@ class AgentRunResult:
     status: AgentRunStatus
     tool_calls: list[str] = field(default_factory=list)
     tool_errors: list[str] = field(default_factory=list)
+    structured_output: Any | None = None
+    error: str | None = None

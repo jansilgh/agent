@@ -18,6 +18,16 @@ class Conversation:
                 )
             )
 
+    def add_system_message(
+            self,
+            text: str,
+    ) -> None:
+        self.messages.append(
+            SystemMessage(
+                content=text
+            )
+        )
+
     def add_user_message(
             self,
             text: str | None = None,

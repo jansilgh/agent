@@ -7,6 +7,7 @@ from agent.tool_factory import create_default_tool_registry
 from agent.context import ContextBuilder
 from domain.agent_run_result import AgentRunStatus
 from domain.model_config import ModelConfig
+from domain.structured_output_config import StructuredOutputConfig
 # from domain.file import File
 from infra.globai.client import GlobAIClient
 from infra.gemini.client import GeminiClient
@@ -44,19 +45,53 @@ def main():
     )
 
     conversation = Conversation(
-        system_prompt=(
-            'You are a helpful assistant.\n'
-            'Use tools when needed.'
-        ),
+        system_prompt=None,
     )
 
     result = agent.run(
         conversation=conversation,
-        text='what time is it now in Montevideo? Put it in /output'
+        text="## Task\nClassify the following text into one of these categories:\nHappy; Sad; Neutral.\n"
+             "## Text\ni got fired.",
+        output_config=StructuredOutputConfig(
+            schema={
+                "type": "object",
+                "properties": {
+                    "category": {
+                        "type": "string",
+                        "enum": [
+                            "happy",
+                            "neutral",
+                            "sad",
+                            "no_category"
+                        ],
+                    },
+                    "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                    },
+                },
+                "required": ["category", "reason"],
+                "additionalProperties": False,
+            }
+        ),
     )
 
     if result.status == AgentRunStatus.COMPLETED:
-        print(result.response)
+        print(result.structured_output)
+    else:
+        print(result.error)
+        print(result)
+
+    result = agent.run(
+        conversation=conversation,
+        text='what was the category for the last text?'
+    )
+
+    if result.status == AgentRunStatus.COMPLETED:
+        print(result)
+    else:
+        print(result.error)
+        print(result)
 
 if __name__ == '__main__':
     main()

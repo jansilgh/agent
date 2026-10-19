@@ -1,13 +1,20 @@
+import json
+
 from agent.conversation import Conversation
 from agent.tool_registry import ToolRegistry
 from agent.context import ContextBuilder
 from agent.agent_observer import AgentObserver
 from agent.console_observer import ConsoleAgentObserver
+from agent.structured_output import (
+    StructuredOutputError,
+    StructuredOutputValidator
+)
 from domain.message import ToolCall
 from domain.model import Model
 from domain.file import File
 from domain.agent_run_result import AgentRunResult, AgentRunStatus
-
+from domain.structured_output_config import StructuredOutputConfig
+from domain.message import SystemMessage
 
 class MainAgent:
     def __init__(
@@ -35,7 +42,8 @@ class MainAgent:
             self,
             conversation: Conversation,
             text: str | None = None,
-            files: list[File] | None = None
+            files: list[File] | None = None,
+            output_config: StructuredOutputConfig | None = None,
     ) -> AgentRunResult:
         self.observer.on_agent_started()
         tool_calls: list[str] = []
@@ -52,9 +60,22 @@ class MainAgent:
                 step + 1
             )
 
-            context = self.context_builder.build(
-                conversation
-            )
+            if output_config is None:
+                context = self.context_builder.build(
+                    conversation
+                )
+            else:
+                effective_instruction = (
+                    self._build_effective_system_instruction(
+                        conversation,
+                        output_config,
+                    )
+                )
+
+                context = self.context_builder.build(
+                    conversation=conversation,
+                    system_instruction=effective_instruction
+                )
 
             response = self.model.chat(
                 messages=context,
@@ -66,8 +87,30 @@ class MainAgent:
                     response.content
                 )
 
+                structured_output = None
+
+                if output_config is not None:
+                    try:
+                        structured_output = StructuredOutputValidator.validate(
+                            content=response.content or '',
+                            schema=output_config.schema
+                        )
+                    except StructuredOutputError as exc:
+                        self.observer.on_agent_stopped(
+                            status=AgentRunStatus.FAILED
+                        )
+
+                        return AgentRunResult(
+                            response=response.content,
+                            step_count=step + 1,
+                            status=AgentRunStatus.FAILED,
+                            tool_calls=tool_calls,
+                            tool_errors=tool_errors,
+                            error=str(exc),
+                        )
+
                 self.observer.on_agent_finished(
-                    response
+                    response=response
                 )
 
                 return AgentRunResult(
@@ -76,6 +119,7 @@ class MainAgent:
                     status=AgentRunStatus.COMPLETED,
                     tool_calls=tool_calls,
                     tool_errors=tool_errors,
+                    structured_output=structured_output,
                 )
 
             conversation.add_assistant_message(
@@ -141,3 +185,40 @@ class MainAgent:
                 tool_name=tool_call.name,
                 content=tool_content,
             )
+
+    def _build_effective_system_instruction(
+            self,
+            conversation: Conversation,
+            output_config: StructuredOutputConfig,
+    ) -> str:
+        base_instructions = [
+            message.content
+            for message in conversation.get_messages()
+            if isinstance(message, SystemMessage)
+        ]
+
+        schema_json = json.dumps(
+            output_config.schema,
+            ensure_ascii=False,
+            indent=2,
+        )
+
+        structured_instruction = (
+            f'{output_config.description}\n'
+            'When providing your final answer, return only plain, valid JSON.'
+            'Do not use Markdown code fences nor anything else.\n'
+            'The returned JSON must conform to this schema:\n'
+            '```json\n'
+            f'{schema_json}\n'
+            f'```'
+        )
+
+        instructions = [
+            instruction
+            for instruction in base_instructions
+            if instruction.strip()
+        ]
+
+        instructions.append(structured_instruction)
+
+        return "\n\n".join(instructions)
