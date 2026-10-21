@@ -1,5 +1,4 @@
 from domain.agent_run_result import AgentRunStatus
-from domain.model_response import ModelResponse
 from domain.tool_call import ToolCall
 from domain.tool_result import ToolResult
 
@@ -44,7 +43,6 @@ class ConsoleAgentObserver:
 
     def on_agent_finished(
             self,
-            response: ModelResponse
     ) -> None:
         print('Agent finished.')
 

@@ -51,6 +51,36 @@ class MainAgent:
             output_config: StructuredOutputConfig | None = None,
     ) -> AgentRunResult:
         self.observer.on_agent_started()
+
+        try:
+            result = self._run_steps(
+                conversation=conversation,
+                text=text,
+                files=files,
+                output_config=output_config,
+            )
+        except Exception:
+            self.observer.on_agent_stopped(
+                status=AgentRunStatus.FAILED,
+            )
+            raise
+
+        if result.status == AgentRunStatus.COMPLETED:
+            self.observer.on_agent_finished()
+        else:
+            self.observer.on_agent_stopped(
+                status=result.status,
+            )
+
+        return result
+
+    def _run_steps(
+            self,
+            conversation: Conversation,
+            text: str | None = None,
+            files: list[File] | None = None,
+            output_config: StructuredOutputConfig | None = None,
+    ) -> AgentRunResult:
         tool_calls: list[str] = []
         tool_errors: list[str] = []
 
@@ -88,10 +118,6 @@ class MainAgent:
                     tools=self.tool_registry.get_all(),
                 )
             except ModelProviderError as exc:
-                self.observer.on_agent_stopped(
-                    status=AgentRunStatus.FAILED,
-                )
-
                 return AgentRunResult(
                     response=None,
                     step_count=step + 1,
@@ -116,10 +142,6 @@ class MainAgent:
                             schema=output_config.schema
                         )
                     except StructuredOutputError as exc:
-                        self.observer.on_agent_stopped(
-                            status=AgentRunStatus.FAILED
-                        )
-
                         return AgentRunResult(
                             response=response.content,
                             step_count=step + 1,
@@ -131,10 +153,6 @@ class MainAgent:
                                 AgentRunErrorCode.INVALID_STRUCTURED_OUTPUT
                             )
                         )
-
-                self.observer.on_agent_finished(
-                    response=response
-                )
 
                 return AgentRunResult(
                     response=response.content or '',
@@ -157,10 +175,6 @@ class MainAgent:
                 tool_calls,
                 tool_errors,
             )
-
-        self.observer.on_agent_stopped(
-            status=AgentRunStatus.MAX_STEPS_REACHED,
-        )
 
         return AgentRunResult(
             response=None,
