@@ -5,8 +5,9 @@ from dotenv import load_dotenv
 from domain.message import Message
 from domain.tool import Tool
 from domain.model_config import ModelConfig
-from infra.globai.mapper import GlobAIMapper
 from domain.model_response import ModelResponse
+from domain.model_error import ModelProviderError
+from infra.globai.mapper import GlobAIMapper
 
 load_dotenv()
 
@@ -79,16 +80,26 @@ class GlobAIClient:
                 self.mapper.format_tool(tool) for tool in tools
             ]
 
-        response = requests.post(
-            url,
-            headers=self.headers,
-            json=payload,
-            timeout=self.config.timeout
-        )
+        try:
+            response = requests.post(
+                url,
+                headers=self.headers,
+                json=payload,
+                timeout=self.config.timeout,
+            )
+            response.raise_for_status()
 
-        response.raise_for_status()
+        except requests.RequestException as exc:
+            raise ModelProviderError(
+                f'GlobAI request failed: {exc}'
+            ) from exc
 
-        data = response.json()
+        try:
+            data = response.json()
+        except requests.exceptions.JSONDecodeError as exc:
+            raise ModelProviderError(
+                'GlobAI returned an invalid JSON response.'
+            ) from exc
 
         choice = data['choices'][0]
         message = choice['message']

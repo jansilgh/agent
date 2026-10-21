@@ -17,7 +17,7 @@ class AgentApplication:
         model: Model,
         tool_registry: ToolRegistry,
         context_builder: ContextBuilder,
-        max_steps: int = 100,
+        max_steps: int = 10,
         observer: AgentObserver | None = None,
         system_prompt: str | None = None,
     ):

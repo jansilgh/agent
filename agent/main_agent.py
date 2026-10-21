@@ -12,9 +12,14 @@ from agent.structured_output import (
 from domain.message import ToolCall
 from domain.model import Model
 from domain.file import File
-from domain.agent_run_result import AgentRunResult, AgentRunStatus
+from domain.agent_run_result import (
+    AgentRunResult,
+    AgentRunStatus,
+    AgentRunErrorCode
+)
 from domain.structured_output_config import StructuredOutputConfig
 from domain.message import SystemMessage
+from domain.model_error import ModelProviderError
 
 class MainAgent:
     def __init__(
@@ -77,10 +82,25 @@ class MainAgent:
                     system_instruction=effective_instruction
                 )
 
-            response = self.model.chat(
-                messages=context,
-                tools=self.tool_registry.get_all()
-            )
+            try:
+                response = self.model.chat(
+                    messages=context,
+                    tools=self.tool_registry.get_all(),
+                )
+            except ModelProviderError as exc:
+                self.observer.on_agent_stopped(
+                    status=AgentRunStatus.FAILED,
+                )
+
+                return AgentRunResult(
+                    response=None,
+                    step_count=step + 1,
+                    status=AgentRunStatus.FAILED,
+                    tool_calls=tool_calls,
+                    tool_errors=tool_errors,
+                    error=str(exc),
+                    error_code=AgentRunErrorCode.MODEL_ERROR,
+                )
 
             if not response.tool_calls:
                 conversation.add_assistant_message(
@@ -107,6 +127,9 @@ class MainAgent:
                             tool_calls=tool_calls,
                             tool_errors=tool_errors,
                             error=str(exc),
+                            error_code=(
+                                AgentRunErrorCode.INVALID_STRUCTURED_OUTPUT
+                            )
                         )
 
                 self.observer.on_agent_finished(

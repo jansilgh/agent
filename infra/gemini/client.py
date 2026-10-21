@@ -9,6 +9,7 @@ from domain.message import (
 from domain.tool import Tool
 from domain.model_config import ModelConfig
 from domain.model_response import ModelResponse
+from domain.model_error import ModelProviderError
 from infra.gemini.mapper import GeminiMapper
 
 load_dotenv()
@@ -94,19 +95,25 @@ class GeminiClient:
                 for tool in tools
             ]
 
-        response = requests.post(
-            url,
-            headers=self.headers,
-            json=payload,
-            timeout=self.config.timeout
-        )
-
-        if not response.ok:
-            raise RuntimeError(
-                f'Gemini API error {response.status_code}: '
-                f'{response.text}'
+        try:
+            response = requests.post(
+                url,
+                headers=self.headers,
+                json=payload,
+                timeout=self.config.timeout,
             )
+            response.raise_for_status()
 
-        data = response.json()
+        except requests.RequestException as exc:
+            raise ModelProviderError(
+                f'Gemini request failed: {exc}'
+            ) from exc
+
+        try:
+            data = response.json()
+        except requests.exceptions.JSONDecodeError as exc:
+            raise ModelProviderError(
+                'Gemini returned an invalid JSON response.'
+            ) from exc
 
         return self.mapper.map_response(data)

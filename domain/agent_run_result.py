@@ -7,6 +7,10 @@ class AgentRunStatus(Enum):
     MAX_STEPS_REACHED = 'max_steps_reached'
     FAILED = 'failed'
 
+class AgentRunErrorCode(Enum):
+    MODEL_ERROR = 'model_error'
+    INVALID_STRUCTURED_OUTPUT = 'invalid_structured_output'
+
 @dataclass
 class AgentRunResult:
     response: str | None
@@ -16,3 +20,4 @@ class AgentRunResult:
     tool_errors: list[str] = field(default_factory=list)
     structured_output: Any | None = None
     error: str | None = None
+    error_code: AgentRunErrorCode | None = None
