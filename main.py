@@ -1,10 +1,7 @@
-from pathlib import Path
-
-from agent.main_agent import MainAgent
-from agent.tool_registry import ToolRegistry
-from agent.conversation import Conversation
 from agent.tool_factory import create_default_tool_registry
 from agent.context import ContextBuilder
+from agent.conversation import Conversation
+from agent.application import AgentApplication
 from domain.agent_run_result import AgentRunStatus
 from domain.model_config import ModelConfig
 from domain.structured_output_config import StructuredOutputConfig
@@ -37,19 +34,17 @@ def main():
 
     context_builder = ContextBuilder()
 
-    agent = MainAgent(
+    app = AgentApplication(
         model=client,
         tool_registry=registry,
         context_builder=context_builder,
-        max_steps=30
     )
 
     conversation = Conversation(
-        system_prompt=None,
+        system_prompt=None
     )
 
-    result = agent.run(
-        conversation=conversation,
+    result = app.run(
         text="## Task\nClassify the following text into one of these categories:\nHappy; Sad; Neutral.\n"
              "## Text\ni got fired.",
         output_config=StructuredOutputConfig(
@@ -74,6 +69,7 @@ def main():
                 "additionalProperties": False,
             }
         ),
+        conversation=conversation
     )
 
     if result.status == AgentRunStatus.COMPLETED:
@@ -82,7 +78,7 @@ def main():
         print(result.error)
         print(result)
 
-    result = agent.run(
+    result = app.run(
         conversation=conversation,
         text='what was the category for the last text?'
     )
