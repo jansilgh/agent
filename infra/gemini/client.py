@@ -9,7 +9,10 @@ from domain.message import (
 from domain.tool import Tool
 from domain.model_config import ModelConfig
 from domain.model_response import ModelResponse
-from domain.model_error import ModelProviderError
+from domain.model_error import (
+    ModelProviderError,
+    ModelProviderResponseError
+)
 from infra.gemini.mapper import GeminiMapper
 
 load_dotenv()
@@ -102,18 +105,57 @@ class GeminiClient:
                 json=payload,
                 timeout=self.config.timeout,
             )
-            response.raise_for_status()
+
+        except requests.Timeout as exc:
+            raise ModelProviderError(
+                'Gemini request timed out.',
+                category='timeout',
+            ) from exc
+
+        except requests.ConnectionError as exc:
+            raise ModelProviderError(
+                'Could not connect to Gemini.',
+                category='connection_error',
+            ) from exc
 
         except requests.RequestException as exc:
             raise ModelProviderError(
-                f'Gemini request failed: {exc}'
+                'Gemini request failed.',
+                category='request_error',
             ) from exc
+
+        if not response.ok:
+            status_code = response.status_code
+
+            if status_code in (401, 403):
+                category = 'authentication_error'
+                message = 'Gemini rejected the request credentials or permissions.'
+            elif status_code == 429:
+                category = 'rate_limit'
+                message = 'Gemini rate limit exceeded.'
+            elif status_code >= 500:
+                category = 'provider_server_error'
+                message = 'Gemini reported a server error.'
+            else:
+                category = 'http_error'
+                message = 'Gemini rejected the request.'
+
+            raise ModelProviderError(
+                message,
+                category=category,
+                status_code=status_code,
+            )
 
         try:
             data = response.json()
         except requests.exceptions.JSONDecodeError as exc:
-            raise ModelProviderError(
-                'Gemini returned an invalid JSON response.'
+            raise ModelProviderResponseError(
+                'Gemini returned invalid JSON.'
             ) from exc
 
-        return self.mapper.map_response(data)
+        try:
+            return self.mapper.map_response(data)
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise ModelProviderResponseError(
+                'Gemini returned a response with an invalid structure.'
+            ) from exc

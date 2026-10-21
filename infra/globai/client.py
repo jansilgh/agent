@@ -6,7 +6,10 @@ from domain.message import Message
 from domain.tool import Tool
 from domain.model_config import ModelConfig
 from domain.model_response import ModelResponse
-from domain.model_error import ModelProviderError
+from domain.model_error import (
+    ModelProviderError,
+    ModelProviderResponseError
+)
 from infra.globai.mapper import GlobAIMapper
 
 load_dotenv()
@@ -43,16 +46,57 @@ class GlobAIClient:
             'type': 'chat'
         }
 
-        response = requests.get(
-            url,
-            headers=self.headers,
-            params=params,
-            timeout=self.config.timeout
-        )
+        try:
+            response = requests.get(
+                url,
+                headers=self.headers,
+                params=params,
+                timeout=self.config.timeout,
+            )
+        except requests.Timeout as exc:
+            raise ModelProviderError(
+                'GlobAI model-list request timed out.',
+                category='timeout',
+            ) from exc
+        except requests.ConnectionError as exc:
+            raise ModelProviderError(
+                'Could not connect to GlobAI.',
+                category='connection_error',
+            ) from exc
+        except requests.RequestException as exc:
+            raise ModelProviderError(
+                'GlobAI model-list request failed.',
+                category='request_error',
+            ) from exc
 
-        response.raise_for_status()
+        if not response.ok:
+            status_code = response.status_code
 
-        return response.json()
+            if status_code in (401, 403):
+                category = 'authentication_error'
+                message = 'GlobAI rejected the request credentials or permissions.'
+            elif status_code == 429:
+                category = 'rate_limit'
+                message = 'GlobAI rate limit exceeded.'
+            elif status_code >= 500:
+                category = 'provider_server_error'
+                message = 'GlobAI reported a server error.'
+            else:
+                category = 'http_error'
+                message = 'GlobAI rejected the request.'
+
+            raise ModelProviderError(
+                message,
+                category=category,
+                status_code=status_code,
+            )
+
+        try:
+            return response.json()
+        except requests.exceptions.JSONDecodeError as exc:
+            raise ModelProviderResponseError(
+                'GlobAI returned invalid JSON while listing models.'
+            ) from exc
 
     def chat(
             self,
@@ -87,29 +131,83 @@ class GlobAIClient:
                 json=payload,
                 timeout=self.config.timeout,
             )
-            response.raise_for_status()
+
+        except requests.Timeout as exc:
+            raise ModelProviderError(
+                'GlobAI request timed out.',
+                category='timeout',
+            ) from exc
+
+        except requests.ConnectionError as exc:
+            raise ModelProviderError(
+                'Could not connect to GlobAI.',
+                category='connection_error',
+            ) from exc
 
         except requests.RequestException as exc:
             raise ModelProviderError(
-                f'GlobAI request failed: {exc}'
+                'GlobAI request failed.',
+                category='request_error',
             ) from exc
+
+        if not response.ok:
+            status_code = response.status_code
+
+            if status_code in (401, 403):
+                category = 'authentication_error'
+                message = 'GlobAI rejected the request credentials or permissions.'
+            elif status_code == 429:
+                category = 'rate_limit'
+                message = 'GlobAI rate limit exceeded.'
+            elif status_code >= 500:
+                category = 'provider_server_error'
+                message = 'GlobAI reported a server error.'
+            else:
+                category = 'http_error'
+                message = 'GlobAI rejected the request.'
+
+            raise ModelProviderError(
+                message,
+                category=category,
+                status_code=status_code,
+            )
 
         try:
             data = response.json()
         except requests.exceptions.JSONDecodeError as exc:
-            raise ModelProviderError(
-                'GlobAI returned an invalid JSON response.'
+            raise ModelProviderResponseError(
+                'GlobAI returned invalid JSON.'
             ) from exc
 
-        choice = data['choices'][0]
-        message = choice['message']
+        try:
+            choices = data['choices']
 
-        tool_calls = [
-            self.mapper.map_tool_call(tool_call) for tool_call in message.get('tool_calls', [])
-        ]
+            if not isinstance(choices, list) or not choices:
+                raise ValueError('Missing choices.')
 
-        return ModelResponse(
-            content=message.get('content'),
-            tool_calls=tool_calls,
-            finish_reason=choice.get('finish_reason')
-        )
+            choice = choices[0]
+            message = choice['message']
+
+            if not isinstance(message, dict):
+                raise ValueError('Invalid message.')
+
+            raw_tool_calls = message.get('tool_calls', [])
+
+            if not isinstance(raw_tool_calls, list):
+                raise ValueError('Invalid tool calls.')
+
+            tool_calls = [
+                self.mapper.map_tool_call(tool_call)
+                for tool_call in raw_tool_calls
+            ]
+
+            return ModelResponse(
+                content=message.get('content'),
+                tool_calls=tool_calls,
+                finish_reason=choice.get('finish_reason'),
+            )
+
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise ModelProviderResponseError(
+                'GlobAI returned a response with an invalid structure.'
+            ) from exc

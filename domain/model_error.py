@@ -3,4 +3,24 @@ class ModelError(Exception):
 
 
 class ModelProviderError(ModelError):
-    """A request to a model provider failed operationally."""
+    """An expected operational failure while communicating with a model provider."""
+
+    def __init__(
+            self,
+            message: str,
+            category: str = 'provider_error',
+            status_code: int | None = None,
+    ):
+        super().__init__(message)
+        self.category = category
+        self.status_code = status_code
+
+
+class ModelProviderResponseError(ModelProviderError):
+    """The provider returned a response that could not be interpreted."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            message=message,
+            category='invalid_response',
+        )
