@@ -14,6 +14,7 @@ from domain.model_error import (
     ModelProviderResponseError
 )
 from infra.gemini.mapper import GeminiMapper
+from infra.http_retry import request_with_retry
 
 load_dotenv()
 
@@ -99,11 +100,14 @@ class GeminiClient:
             ]
 
         try:
-            response = requests.post(
-                url,
-                headers=self.headers,
-                json=payload,
-                timeout=self.config.timeout,
+            response = request_with_retry(
+                lambda: requests.post(
+                    url,
+                    headers=self.headers,
+                    json=payload,
+                    timeout=self.config.timeout,
+                ),
+                max_attempts=self.config.max_attempts,
             )
 
         except requests.Timeout as exc:

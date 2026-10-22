@@ -1,5 +1,3 @@
-from operator import index
-
 from agent.conversation import Conversation
 from agent.context_policy import ContextPolicy
 from agent.context_unit import ContextUnit
@@ -132,7 +130,6 @@ class ContextBuilder:
 
         return units
 
-
     def _select_units(
             self,
             units: list[ContextUnit]
@@ -205,7 +202,6 @@ class ContextBuilder:
             unit
             for _, unit in selected
         ]
-
 
     def _count_tokens_in_unit(
             self,

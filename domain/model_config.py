@@ -8,3 +8,10 @@ class ModelConfig:
     max_tokens: int = 8192
     stream: bool = False
     timeout: int = 60
+    max_attempts: int = 5
+
+    def __post_init__(self):
+        if self.max_attempts < 1:
+            raise ValueError(
+                f'max_attempts must be positive.'
+            )

@@ -11,6 +11,7 @@ from domain.model_error import (
     ModelProviderResponseError
 )
 from infra.globai.mapper import GlobAIMapper
+from infra.http_retry import request_with_retry
 
 load_dotenv()
 
@@ -47,22 +48,28 @@ class GlobAIClient:
         }
 
         try:
-            response = requests.get(
-                url,
-                headers=self.headers,
-                params=params,
-                timeout=self.config.timeout,
+            response = request_with_retry(
+                lambda: requests.get(
+                    url,
+                    headers=self.headers,
+                    params=params,
+                    timeout=self.config.timeout,
+                ),
+                max_attempts=self.config.max_attempts,
             )
+
         except requests.Timeout as exc:
             raise ModelProviderError(
                 'GlobAI model-list request timed out.',
                 category='timeout',
             ) from exc
+
         except requests.ConnectionError as exc:
             raise ModelProviderError(
                 'Could not connect to GlobAI.',
                 category='connection_error',
             ) from exc
+
         except requests.RequestException as exc:
             raise ModelProviderError(
                 'GlobAI model-list request failed.',
@@ -125,11 +132,14 @@ class GlobAIClient:
             ]
 
         try:
-            response = requests.post(
-                url,
-                headers=self.headers,
-                json=payload,
-                timeout=self.config.timeout,
+            response = request_with_retry(
+                lambda: requests.post(
+                    url,
+                    headers=self.headers,
+                    json=payload,
+                    timeout=self.config.timeout,
+                ),
+                max_attempts=self.config.max_attempts,
             )
 
         except requests.Timeout as exc:
