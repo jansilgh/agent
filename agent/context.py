@@ -1,5 +1,3 @@
-from operator import index
-
 from agent.conversation import Conversation
 from agent.context_policy import ContextPolicy
 from agent.context_unit import ContextUnit
@@ -137,26 +135,30 @@ class ContextBuilder:
             units: list[ContextUnit]
     ) -> list[ContextUnit]:
 
+        indexed_units = list(enumerate(units))
+
         mandatory_units = [
-            unit
-            for unit in units
+            (original_index, unit)
+            for original_index, unit in indexed_units
             if unit.mandatory
         ]
 
         optional_units = [
-            unit
-            for unit in units
+            (original_index, unit)
+            for original_index, unit in indexed_units
             if not unit.mandatory
         ]
 
         selected = list(mandatory_units)
+
         message_count = sum(
             len(unit.messages)
-            for unit in selected
+            for _, unit in selected
         )
+
         token_count = sum(
             self._count_tokens_in_unit(unit)
-            for unit in selected
+            for _, unit in selected
         )
 
         if (
@@ -164,49 +166,42 @@ class ContextBuilder:
             and token_count > self.policy.max_tokens
         ):
             raise ValueError(
-                'Mandatory messages exceed the conifgured token budget.'
+                'Mandatory messages exceed the configured token budget.'
             )
 
-        for unit in reversed(optional_units):
-
-            unit_message_count = len(
-                unit.messages
-            )
+        for original_index, unit in reversed(optional_units):
+            unit_message_count = len(unit.messages)
 
             if (
                 self.policy.max_messages is not None
                 and (
-                    message_count
-                    + unit_message_count
+                    message_count + unit_message_count
                     > self.policy.max_messages
                 )
             ):
                 continue
 
-            unit_token_count = sum(
-                self.token_counter.count_message(message)
-                for message in unit.messages
-            )
+            unit_token_count = self._count_tokens_in_unit(unit)
 
             if (
-                    self.policy.max_tokens is not None
-                    and (
-                        token_count + unit_token_count
-                        > self.policy.max_tokens
-                    )
+                self.policy.max_tokens is not None
+                and (
+                    token_count + unit_token_count
+                    > self.policy.max_tokens
+                )
             ):
                 continue
 
-            selected.append(unit)
-
+            selected.append((original_index, unit))
             message_count += unit_message_count
             token_count += unit_token_count
 
-        selected.sort(
-            key=lambda unit: units.index(unit)
-        )
+        selected.sort(key=lambda item: item[0])
 
-        return selected
+        return [
+            unit
+            for _, unit in selected
+        ]
 
     def _count_tokens_in_unit(
             self,
