@@ -128,6 +128,20 @@ class MainAgent:
                     error_code=AgentRunErrorCode.MODEL_ERROR,
                 )
 
+            if response.output_truncated:
+                return AgentRunResult(
+                    response=response.content,
+                    step_count=step + 1,
+                    status=AgentRunStatus.FAILED,
+                    tool_calls=tool_calls,
+                    tool_errors=tool_errors,
+                    error=(
+                        'Model output was truncated '
+                        f'(finish_reason={response.finish_reason}).'
+                    ),
+                    error_code=AgentRunErrorCode.OUTPUT_TRUNCATED,
+                )
+
             if not response.tool_calls:
                 conversation.add_assistant_message(
                     response.content

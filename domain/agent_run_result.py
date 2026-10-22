@@ -10,6 +10,7 @@ class AgentRunStatus(Enum):
 class AgentRunErrorCode(Enum):
     MODEL_ERROR = 'model_error'
     INVALID_STRUCTURED_OUTPUT = 'invalid_structured_output'
+    OUTPUT_TRUNCATED = 'output_truncated'
 
 @dataclass
 class AgentRunResult:
