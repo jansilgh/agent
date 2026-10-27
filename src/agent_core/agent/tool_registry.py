@@ -30,7 +30,9 @@ class ToolRegistry:
         tool = self.get(name)
 
         if tool is None:
-            return ToolResult(successful=False, content=f"Unknown tool: {name}")
+            return ToolResult(
+                successful=False, content="", error=f"Unknown tool: {name}"
+            )
 
         try:
             validate(instance=arguments, schema=tool.parameters_schema)
