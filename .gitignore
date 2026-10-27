@@ -5,6 +5,7 @@ __pycache__/
 .idea/
 
 .venv/
+.venv-*/
 venv/
 
 tests/
@@ -18,3 +19,7 @@ exp.py
 exp.md
 
 docs/
+
+examples/
+
+*.egg-info/

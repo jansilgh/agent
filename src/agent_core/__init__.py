@@ -1,0 +1,85 @@
+
+"""Public API for the agent-core library."""
+
+from importlib import import_module
+from typing import TYPE_CHECKING, Any
+
+from agent_core.agent.agent_observer import AgentObserver
+from agent_core.agent.application import AgentApplication
+from agent_core.agent.context import ContextBuilder
+from agent_core.agent.context_policy import ContextPolicy
+from agent_core.agent.conversation import Conversation
+from agent_core.agent.logging_observer import LoggingObserver
+from agent_core.agent.null_observer import NullObserver
+from agent_core.agent.token_counter import TokenCounter
+from agent_core.agent.tool_factory import create_default_tool_registry
+from agent_core.agent.tool_registry import ToolRegistry
+from agent_core.domain.agent_run_result import (
+    AgentRunErrorCode,
+    AgentRunResult,
+    AgentRunStatus,
+)
+from agent_core.domain.file import File
+from agent_core.domain.model import Model
+from agent_core.domain.model_config import ModelConfig
+from agent_core.domain.model_error import (
+    ModelError,
+    ModelProviderError,
+    ModelProviderResponseError,
+)
+from agent_core.domain.model_response import ModelResponse
+from agent_core.domain.structured_output_config import StructuredOutputConfig
+from agent_core.domain.tool import Tool
+from agent_core.infra.workspace import Workspace
+
+if TYPE_CHECKING:
+    from agent_core.infra.gemini.client import GeminiClient
+    from agent_core.infra.globai.client import GlobAIClient
+
+_PROVIDER_EXPORTS = {
+    "GeminiClient": "agent_core.infra.gemini.client",
+    "GlobAIClient": "agent_core.infra.globai.client",
+}
+
+
+def __getattr__(name: str) -> Any:
+    """Load optional provider clients only when requested."""
+    module_name = _PROVIDER_EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(
+            f"module {__name__!r} has no attribute {name!r}"
+        )
+
+    module = import_module(module_name)
+    value = getattr(module, name)
+    globals()[name] = value
+    return value
+
+
+__all__ = [
+    "AgentApplication",
+    "AgentObserver",
+    "AgentRunErrorCode",
+    "AgentRunResult",
+    "AgentRunStatus",
+    "ContextBuilder",
+    "ContextPolicy",
+    "Conversation",
+    "GeminiClient",
+    "GlobAIClient",
+    "LoggingObserver",
+    "Model",
+    "ModelConfig",
+    "ModelError",
+    "ModelProviderError",
+    "ModelProviderResponseError",
+    "ModelResponse",
+    "NullObserver",
+    "StructuredOutputConfig",
+    "TokenCounter",
+    "ToolRegistry",
+    "create_default_tool_registry",
+    "Tool",
+    "File",
+    "Workspace",
+]
