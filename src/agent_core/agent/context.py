@@ -94,7 +94,6 @@ class ContextBuilder:
         return units
 
     def _select_units(self, units: list[ContextUnit]) -> list[ContextUnit]:
-
         indexed_units = list(enumerate(units))
 
         mandatory_units = [
@@ -112,26 +111,34 @@ class ContextBuilder:
         selected = list(mandatory_units)
 
         message_count = sum(len(unit.messages) for _, unit in selected)
-
         token_count = sum(self._count_tokens_in_unit(unit) for _, unit in selected)
 
         if self.policy.max_tokens is not None and token_count > self.policy.max_tokens:
             raise ValueError("Mandatory messages exceed the configured token budget.")
 
+        if optional_units and self.policy.max_tokens is not None:
+            newest_unit = optional_units[-1][1]
+
+            if self._count_tokens_in_unit(newest_unit) > self.policy.max_tokens:
+                raise ValueError(
+                    "Newest context unit exceeds the configured token budget."
+                )
+
         for original_index, unit in reversed(optional_units):
             unit_message_count = len(unit.messages)
-
-            if self.policy.max_messages is not None and (
-                message_count + unit_message_count > self.policy.max_messages
-            ):
-                continue
-
             unit_token_count = self._count_tokens_in_unit(unit)
 
-            if self.policy.max_tokens is not None and (
-                token_count + unit_token_count > self.policy.max_tokens
+            if (
+                self.policy.max_messages is not None
+                and message_count + unit_message_count > self.policy.max_messages
             ):
-                continue
+                break
+
+            if (
+                self.policy.max_tokens is not None
+                and token_count + unit_token_count > self.policy.max_tokens
+            ):
+                break
 
             selected.append((original_index, unit))
             message_count += unit_message_count
