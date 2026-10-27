@@ -18,6 +18,9 @@ gemini = [
 globai = [
     "requests>=2.32,<3.0",
 ]
+all = [
+    "agent-core[gemini,globai]",
+]
 dev = [
     "mypy>=1.13,<2.0",
     "ruff>=0.8,<1.0",
