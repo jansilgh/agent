@@ -13,28 +13,23 @@ from agent_core.domain.message import (
 
 class ContextBuilder:
     def __init__(
-            self,
-            policy: ContextPolicy | None = None,
-            token_counter: TokenCounter | None = None
+        self,
+        policy: ContextPolicy | None = None,
+        token_counter: TokenCounter | None = None,
     ):
         self.policy = policy or ContextPolicy()
-        self.token_counter = (
-                token_counter
-                or ApproximateTokenCounter()
-        )
+        self.token_counter = token_counter or ApproximateTokenCounter()
 
     def build(
-            self,
-            conversation: Conversation,
-            system_instruction: str | None = None,
+        self,
+        conversation: Conversation,
+        system_instruction: str | None = None,
     ) -> list[Message]:
 
         messages = conversation.get_messages()
 
         if system_instruction is not None:
-            system_message = SystemMessage(
-                content=system_instruction
-            )
+            system_message = SystemMessage(content=system_instruction)
 
             system_indices = [
                 index
@@ -56,29 +51,15 @@ class ContextBuilder:
                     system_message,
                 )
             else:
-                messages.insert(
-                    0,
-                    system_message
-                )
+                messages.insert(0, system_message)
 
-        units = self._group_messages(
-            messages
-        )
+        units = self._group_messages(messages)
 
-        selected_units = self._select_units(
-            units
-        )
+        selected_units = self._select_units(units)
 
-        return [
-            message
-            for unit in selected_units
-            for message in unit.messages
-            ]
+        return [message for unit in selected_units for message in unit.messages]
 
-    def _group_messages(
-            self,
-            messages: list[Message]
-    ) -> list[ContextUnit]:
+    def _group_messages(self, messages: list[Message]) -> list[ContextUnit]:
 
         units: list[ContextUnit] = []
         index = 0
@@ -86,14 +67,8 @@ class ContextBuilder:
         while index < len(messages):
             message = messages[index]
 
-            if (
-                    isinstance(message, AssistantMessage)
-                    and message.tool_calls
-            ):
-                tool_call_ids = {
-                    tool_call.id
-                    for tool_call in message.tool_calls
-                }
+            if isinstance(message, AssistantMessage) and message.tool_calls:
+                tool_call_ids = {tool_call.id for tool_call in message.tool_calls}
 
                 unit_messages: list[Message] = [message]
                 index += 1
@@ -110,22 +85,15 @@ class ContextBuilder:
                     unit_messages.append(next_message)
                     index += 1
 
-                units.append(
-                    ContextUnit(messages=tuple(unit_messages))
-                )
+                units.append(ContextUnit(messages=tuple(unit_messages)))
                 continue
 
-            units.append(
-                ContextUnit(messages=(message,))
-            )
+            units.append(ContextUnit(messages=(message,)))
             index += 1
 
         return units
 
-    def _select_units(
-            self,
-            units: list[ContextUnit]
-    ) -> list[ContextUnit]:
+    def _select_units(self, units: list[ContextUnit]) -> list[ContextUnit]:
 
         indexed_units = list(enumerate(units))
 
@@ -143,44 +111,25 @@ class ContextBuilder:
 
         selected = list(mandatory_units)
 
-        message_count = sum(
-            len(unit.messages)
-            for _, unit in selected
-        )
+        message_count = sum(len(unit.messages) for _, unit in selected)
 
-        token_count = sum(
-            self._count_tokens_in_unit(unit)
-            for _, unit in selected
-        )
+        token_count = sum(self._count_tokens_in_unit(unit) for _, unit in selected)
 
-        if (
-            self.policy.max_tokens is not None
-            and token_count > self.policy.max_tokens
-        ):
-            raise ValueError(
-                'Mandatory messages exceed the configured token budget.'
-            )
+        if self.policy.max_tokens is not None and token_count > self.policy.max_tokens:
+            raise ValueError("Mandatory messages exceed the configured token budget.")
 
         for original_index, unit in reversed(optional_units):
             unit_message_count = len(unit.messages)
 
-            if (
-                self.policy.max_messages is not None
-                and (
-                    message_count + unit_message_count
-                    > self.policy.max_messages
-                )
+            if self.policy.max_messages is not None and (
+                message_count + unit_message_count > self.policy.max_messages
             ):
                 continue
 
             unit_token_count = self._count_tokens_in_unit(unit)
 
-            if (
-                self.policy.max_tokens is not None
-                and (
-                    token_count + unit_token_count
-                    > self.policy.max_tokens
-                )
+            if self.policy.max_tokens is not None and (
+                token_count + unit_token_count > self.policy.max_tokens
             ):
                 continue
 
@@ -190,16 +139,9 @@ class ContextBuilder:
 
         selected.sort(key=lambda item: item[0])
 
-        return [
-            unit
-            for _, unit in selected
-        ]
+        return [unit for _, unit in selected]
 
-    def _count_tokens_in_unit(
-            self,
-            unit: ContextUnit
-    ) -> int:
+    def _count_tokens_in_unit(self, unit: ContextUnit) -> int:
         return sum(
-            self.token_counter.count_message(message)
-            for message in unit.messages
+            self.token_counter.count_message(message) for message in unit.messages
         )

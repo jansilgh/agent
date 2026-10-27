@@ -6,10 +6,10 @@ class ModelProviderError(ModelError):
     """An expected operational failure while communicating with a model provider."""
 
     def __init__(
-            self,
-            message: str,
-            category: str = 'provider_error',
-            status_code: int | None = None,
+        self,
+        message: str,
+        category: str = "provider_error",
+        status_code: int | None = None,
     ):
         super().__init__(message)
         self.category = category
@@ -22,5 +22,5 @@ class ModelProviderResponseError(ModelProviderError):
     def __init__(self, message: str):
         super().__init__(
             message=message,
-            category='invalid_response',
+            category="invalid_response",
         )

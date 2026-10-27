@@ -16,9 +16,7 @@ class File:
         mime_type, _ = mimetypes.guess_type(self.path)
 
         if mime_type is None:
-            raise ValueError(
-                f'Could not determine MIME type for {self.path}'
-            )
+            raise ValueError(f"Could not determine MIME type for {self.path}")
 
         return mime_type
 

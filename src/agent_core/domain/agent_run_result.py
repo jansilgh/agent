@@ -4,14 +4,16 @@ from typing import Any
 
 
 class AgentRunStatus(Enum):
-    COMPLETED = 'completed'
-    MAX_STEPS_REACHED = 'max_steps_reached'
-    FAILED = 'failed'
+    COMPLETED = "completed"
+    MAX_STEPS_REACHED = "max_steps_reached"
+    FAILED = "failed"
+
 
 class AgentRunErrorCode(Enum):
-    MODEL_ERROR = 'model_error'
-    INVALID_STRUCTURED_OUTPUT = 'invalid_structured_output'
-    OUTPUT_TRUNCATED = 'output_truncated'
+    MODEL_ERROR = "model_error"
+    INVALID_STRUCTURED_OUTPUT = "invalid_structured_output"
+    OUTPUT_TRUNCATED = "output_truncated"
+
 
 @dataclass
 class AgentRunResult:

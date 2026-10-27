@@ -28,6 +28,7 @@ def _parse_retry_after(value: str | None) -> float | None:
     except (TypeError, ValueError, OverflowError):
         return None
 
+
 def request_with_retry(
     request: Callable[[], requests.Response],
     *,
@@ -37,7 +38,7 @@ def request_with_retry(
 ) -> requests.Response:
     """Retry transient HTTP failures with bounded exponential backoff."""
     if base_delay < 0 or max_delay < 0:
-        raise ValueError('Retry delays must be non-negative floats.')
+        raise ValueError("Retry delays must be non-negative floats.")
 
     for attempt in range(max_attempts):
         try:
@@ -48,7 +49,7 @@ def request_with_retry(
 
             delay_cap = min(
                 max_delay,
-                base_delay * (2 ** attempt),
+                base_delay * (2**attempt),
             )
             time.sleep(random.uniform(0.0, delay_cap))
             continue
@@ -63,17 +64,15 @@ def request_with_retry(
 
         delay_cap = min(
             max_delay,
-            base_delay * (2 ** attempt),
+            base_delay * (2**attempt),
         )
         delay = random.uniform(0.0, delay_cap)
 
-        retry_after = _parse_retry_after(
-            response.headers.get('Retry-After')
-        )
+        retry_after = _parse_retry_after(response.headers.get("Retry-After"))
 
         if retry_after is not None:
             delay = max(delay, retry_after)
 
         time.sleep(delay)
 
-    raise RuntimeError('Retry loop exited unexpectedly.')
+    raise RuntimeError("Retry loop exited unexpectedly.")

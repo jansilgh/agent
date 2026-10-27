@@ -13,16 +13,10 @@ class LoggingObserver:
     def on_agent_started(self) -> None:
         logger.info("Agent run started.")
 
-    def on_step_started(
-            self,
-            step: int
-    ) -> None:
+    def on_step_started(self, step: int) -> None:
         logger.debug("Agent step %d started.", step)
 
-    def on_tool_started(
-            self,
-            tool_call: ToolCall
-    ) -> None:
+    def on_tool_started(self, tool_call: ToolCall) -> None:
         logger.info("Tool started: %s", tool_call.name)
 
     def on_tool_finished(

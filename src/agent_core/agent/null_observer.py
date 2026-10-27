@@ -12,10 +12,7 @@ class NullObserver:
     def on_step_started(self, step: int) -> None:
         pass
 
-    def on_tool_started(
-            self,
-            tool_call: ToolCall
-    ) -> None:
+    def on_tool_started(self, tool_call: ToolCall) -> None:
         pass
 
     def on_tool_finished(
@@ -28,8 +25,5 @@ class NullObserver:
     def on_agent_finished(self) -> None:
         pass
 
-    def on_agent_stopped(
-            self,
-            status: AgentRunStatus
-    ) -> None:
+    def on_agent_stopped(self, status: AgentRunStatus) -> None:
         pass

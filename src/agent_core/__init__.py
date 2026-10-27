@@ -1,4 +1,3 @@
-
 """Public API for the agent-core library."""
 
 from importlib import import_module
@@ -46,9 +45,7 @@ def __getattr__(name: str) -> Any:
     """Load optional provider clients only when requested."""
     module_name = _PROVIDER_EXPORTS.get(name)
     if module_name is None:
-        raise AttributeError(
-            f"module {__name__!r} has no attribute {name!r}"
-        )
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
     module = import_module(module_name)
     value = getattr(module, name)

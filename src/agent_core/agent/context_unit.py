@@ -12,10 +12,4 @@ class ContextUnit:
 
     @property
     def mandatory(self) -> bool:
-        return any(
-            isinstance(
-                message,
-                SystemMessage
-            )
-            for message in self.messages
-        )
+        return any(isinstance(message, SystemMessage) for message in self.messages)

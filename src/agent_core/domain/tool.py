@@ -9,7 +9,5 @@ class Tool:
     function: Callable[..., Any]
     description: str
     parameters_schema: dict[str, Any]
-    dependencies: dict[str, Any] = field(
-        default_factory=dict
-    )
+    dependencies: dict[str, Any] = field(default_factory=dict)
     max_output_chars: int = 10**4

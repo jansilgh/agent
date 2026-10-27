@@ -5,7 +5,7 @@ from dataclasses import dataclass
 class ModelConfig:
     model_name: str
     temperature: float = 1
-    reasoning_effort: str = 'low'
+    reasoning_effort: str = "low"
     max_tokens: int = 8192
     stream: bool = False
     timeout: int = 60
@@ -13,6 +13,4 @@ class ModelConfig:
 
     def __post_init__(self) -> None:
         if self.max_attempts < 1:
-            raise ValueError(
-                'max_attempts must be positive.'
-            )
+            raise ValueError("max_attempts must be positive.")

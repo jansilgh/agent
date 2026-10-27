@@ -13,9 +13,7 @@ class ToolRegistry:
 
     def register(self, tool: Tool) -> None:
         if tool.name in self._tools:
-            raise ValueError(
-                f'Tool already registered: {tool.name}'
-            )
+            raise ValueError(f"Tool already registered: {tool.name}")
 
         self._tools[tool.name] = tool
 
@@ -26,49 +24,27 @@ class ToolRegistry:
         return list(self._tools.values())
 
     def execute_tool_call(self, tool_call: ToolCall) -> ToolResult:
-        return self.execute(
-            tool_call.name,
-            tool_call.arguments
-        )
+        return self.execute(tool_call.name, tool_call.arguments)
 
     def execute(self, name: str, arguments: dict) -> ToolResult:
         tool = self.get(name)
 
         if tool is None:
-            return ToolResult(
-                successful=False,
-                content=f'Unknown tool: {name}'
-            )
+            return ToolResult(successful=False, content=f"Unknown tool: {name}")
 
         try:
-            validate(
-                instance=arguments,
-                schema=tool.parameters_schema
-            )
+            validate(instance=arguments, schema=tool.parameters_schema)
 
             if set(tool.dependencies) & set(arguments):
-                raise ValueError(
-                    'Tool arguments conflict with tool dependencies.'
-                )
+                raise ValueError("Tool arguments conflict with tool dependencies.")
 
-            result = tool.function(
-                **tool.dependencies,
-                **arguments
-            )
+            result = tool.function(**tool.dependencies, **arguments)
 
-            formatted_result = self.result_formatter.format(
-                tool,
-                result
-            )
+            formatted_result = self.result_formatter.format(tool, result)
 
-            return ToolResult(
-                successful=True,
-                content=formatted_result
-            )
+            return ToolResult(successful=True, content=formatted_result)
 
         except Exception as e:
             return ToolResult(
-                successful=False,
-                content='',
-                error=f'{type(e).__name__}: {e}'
+                successful=False, content="", error=f"{type(e).__name__}: {e}"
             )
