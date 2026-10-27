@@ -71,6 +71,9 @@ def request_with_retry(
         retry_after = _parse_retry_after(response.headers.get("Retry-After"))
 
         if retry_after is not None:
+            if retry_after > max_delay:
+                return response
+
             delay = max(delay, retry_after)
 
         time.sleep(delay)
