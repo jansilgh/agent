@@ -2,10 +2,45 @@
 
 All notable changes to this project are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added
+## [0.3.0] - 2026-10-27
 
-- Changelog initialized to track project changes.
+### Added
+- Installable `agent-core` Python package.
+- Optional `gemini` and `globai` provider dependency groups and access to both through `all`.
+- Explicit provider configuration through constructor arguments.
+- `NullObserver` as the default observer and `LoggingObserver` for standard Python logging.
+- API exports from `agent_core`.
+- `pyproject.toml` for dependency and build configuration.
+
+### Changed
+- Remove environment-variable loading from provider module initialization.
+
+### Removed
+- Remove the experimental calculator and HTTP GET tools from the current package.
+
+## [0.2.0] - 2026-10-22
+
+### Changed
+- Report truncated model outputs with a dedicated agent run error code.
+- Increase the default model output-token budget to 8192.
+- Preserve original context-unit ordering without equality-based index lookups.
+- Add configurable retries with exponential backoff, jitter, and Retry-After support to provider HTTP requests.
+
+## [0.1.0] - 2026-10-21
+
+### Added
+- Provider-agnostic agent orchestration through `AgentApplication` and `MainAgent`.
+- Model abstraction with GlobAI and Gemini provider clients.
+- Conversation history with system, user, assistant, and tool messages.
+- Basic context construction with message grouping and configurable message and token budgets.
+- Registration, JSON Schema argument validation and result truncation for tools.
+- Optional, per-run configurable structured JSON output parsing and JSON Schema validation.
+- Agent lifecycle observation through a configurable observer interface.
+- File input support for provider-specific message formatting.
+- Workspace path resolution with protection against paths escaping the workspace root.
+- Calculations, HTTP GET, workspace file operations, JSON reading, and directory listing experimental tools for testing.
+- Development configuration through environment variables and `.env.example`.
