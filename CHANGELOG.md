@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 - Installable `agent-core` Python package.
-- Optional `gemini` and `globai` provider dependency groups.
+- Optional `gemini` and `globai` provider dependency groups and access to both through `all`.
 - Explicit provider configuration through constructor arguments.
 - `NullObserver` as the default observer and `LoggingObserver` for standard Python logging.
 - API exports from `agent_core`.
@@ -18,6 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 - Remove environment-variable loading from provider module initialization.
+
+### Removed
 - Remove the experimental calculator and HTTP GET tools from the current package.
 
 ## [0.2.0] - 2026-10-22
