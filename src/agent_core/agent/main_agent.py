@@ -41,10 +41,12 @@ class MainAgent:
     def run(
         self,
         conversation: Conversation,
-        text: str | None = None,
+        text: str,
         files: list[File] | None = None,
         output_config: StructuredOutputConfig | None = None,
     ) -> AgentRunResult:
+        original_message_count = len(conversation.messages)
+
         self.observer.on_agent_started()
 
         try:
@@ -55,17 +57,15 @@ class MainAgent:
                 output_config=output_config,
             )
         except Exception:
-            self.observer.on_agent_stopped(
-                status=AgentRunStatus.FAILED,
-            )
+            del conversation.messages[original_message_count:]
+            self.observer.on_agent_stopped(AgentRunStatus.FAILED)
             raise
 
         if result.status == AgentRunStatus.COMPLETED:
             self.observer.on_agent_finished()
         else:
-            self.observer.on_agent_stopped(
-                status=result.status,
-            )
+            del conversation.messages[original_message_count:]
+            self.observer.on_agent_stopped(result.status)
 
         return result
 
