@@ -31,6 +31,7 @@ from agent_core.domain.model_error import (
 from agent_core.domain.model_response import ModelResponse
 from agent_core.domain.structured_output_config import StructuredOutputConfig
 from agent_core.domain.tool import Tool
+from agent_core.domain.usage import StepUsage, Usage
 from agent_core.infra.workspace import Workspace
 
 if TYPE_CHECKING:
@@ -79,6 +80,8 @@ __all__ = [
     "ToolRegistry",
     "create_default_tool_registry",
     "Tool",
+    "StepUsage",
+    "Usage",
     "File",
     "Workspace",
 ]

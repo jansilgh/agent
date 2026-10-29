@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- Usage tracking with provider-reported input, output and reasoning token counts and model-call latency, exposed as `Usage` and `StepUsage`.
+- `ModelResponse.usage`, `AgentRunResult.usage` (aggregate) and `AgentRunResult.steps_usage` (per step).
+- Usage parsing for Gemini and GlobAI responses.
+
 ## [0.3.0] - 2026-10-27
 
 ### Added

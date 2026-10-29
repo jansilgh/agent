@@ -2,6 +2,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+from agent_core.domain.usage import StepUsage, Usage
+
 
 class AgentRunStatus(Enum):
     COMPLETED = "completed"
@@ -25,3 +27,5 @@ class AgentRunResult:
     structured_output: Any | None = None
     error: str | None = None
     error_code: AgentRunErrorCode | None = None
+    usage: Usage = field(default_factory=Usage)
+    steps_usage: list[StepUsage] = field(default_factory=list)

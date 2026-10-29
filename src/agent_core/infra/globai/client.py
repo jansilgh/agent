@@ -5,8 +5,10 @@ from agent_core.domain.model_config import ModelConfig
 from agent_core.domain.model_error import ModelProviderError, ModelProviderResponseError
 from agent_core.domain.model_response import ModelResponse
 from agent_core.domain.tool import Tool
+from agent_core.domain.usage import Usage
 from agent_core.infra.globai.mapper import GlobAIMapper
 from agent_core.infra.http_retry import request_with_retry
+from agent_core.infra.usage_mapper import as_token_count
 
 
 class GlobAIClient:
@@ -130,10 +132,31 @@ class GlobAIClient:
                 self.mapper.map_tool_call(tool_call) for tool_call in raw_tool_calls
             ]
 
+            usage_data = data.get("usage")
+            usage = None
+
+            if isinstance(usage_data, dict) and usage_data:
+                input_tokens = as_token_count(usage_data.get("prompt_tokens"))
+                completion_tokens = as_token_count(usage_data.get("completion_tokens"))
+                completion_details = usage_data.get("completion_tokens_details")
+
+                reasoning_tokens = as_token_count(
+                    completion_details.get("reasoning_tokens")
+                    if isinstance(completion_details, dict) and completion_details
+                    else None
+                )
+
+                usage = Usage(
+                    input_tokens=input_tokens,
+                    output_tokens=completion_tokens,
+                    reasoning_tokens=reasoning_tokens,
+                )
+
             return ModelResponse(
                 content=message.get("content"),
                 tool_calls=tool_calls,
                 finish_reason=choice.get("finish_reason"),
+                usage=usage,
             )
 
         except (KeyError, IndexError, TypeError, ValueError) as exc:

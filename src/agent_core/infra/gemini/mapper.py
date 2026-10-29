@@ -11,6 +11,8 @@ from agent_core.domain.message import (
 from agent_core.domain.model_response import ModelResponse
 from agent_core.domain.tool import Tool
 from agent_core.domain.tool_call import ToolCall
+from agent_core.domain.usage import Usage
+from agent_core.infra.usage_mapper import as_token_count
 
 
 class GeminiMapper:
@@ -116,6 +118,27 @@ class GeminiMapper:
 
         content = candidate.get("content", {})
 
+        usage_metadata = data.get("usageMetadata")
+        usage = None
+
+        if isinstance(usage_metadata, dict) and usage_metadata:
+            input_tokens = as_token_count(usage_metadata.get("promptTokenCount"))
+            candidate_tokens = as_token_count(
+                usage_metadata.get("candidatesTokenCount")
+            )
+            reasoning_tokens = as_token_count(usage_metadata.get("thoughtsTokenCount"))
+
+            if candidate_tokens is not None or reasoning_tokens is not None:
+                output_tokens = (candidate_tokens or 0) + (reasoning_tokens or 0)
+            else:
+                output_tokens = None
+
+            usage = Usage(
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                reasoning_tokens=reasoning_tokens,
+            )
+
         text_parts = []
         tool_calls = []
         thought_signatures = {}
@@ -145,6 +168,7 @@ class GeminiMapper:
             tool_calls=tool_calls,
             finish_reason=candidate.get("finishReason"),
             metadata={"thought_signatures": thought_signatures},
+            usage=usage,
         )
 
     def format_schema(self, schema: dict) -> dict:

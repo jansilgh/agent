@@ -1,4 +1,7 @@
 import json
+from dataclasses import replace
+from time import perf_counter
+from typing import Any
 
 from agent_core.agent.agent_observer import AgentObserver
 from agent_core.agent.context import ContextBuilder
@@ -19,6 +22,7 @@ from agent_core.domain.message import SystemMessage, ToolCall
 from agent_core.domain.model import Model
 from agent_core.domain.model_error import ModelProviderError
 from agent_core.domain.structured_output_config import StructuredOutputConfig
+from agent_core.domain.usage import StepUsage, Usage
 
 
 class MainAgent:
@@ -78,6 +82,7 @@ class MainAgent:
     ) -> AgentRunResult:
         tool_calls: list[str] = []
         tool_errors: list[str] = []
+        steps_usage: list[StepUsage] = []
 
         conversation.add_user_message(
             text=text,
@@ -99,13 +104,21 @@ class MainAgent:
                     conversation=conversation, system_instruction=effective_instruction
                 )
 
+            started_at = perf_counter()
+
             try:
                 response = self.model.chat(
                     messages=context,
                     tools=self.tool_registry.get_all(),
                 )
             except ModelProviderError as exc:
-                return AgentRunResult(
+                elapsed = perf_counter() - started_at
+
+                steps_usage.append(
+                    StepUsage(step=step + 1, usage=Usage(latency_seconds=elapsed))
+                )
+
+                return self._build_result(
                     response=None,
                     step_count=step + 1,
                     status=AgentRunStatus.FAILED,
@@ -113,10 +126,22 @@ class MainAgent:
                     tool_errors=tool_errors,
                     error=str(exc),
                     error_code=AgentRunErrorCode.MODEL_ERROR,
+                    steps_usage=steps_usage,
                 )
 
+            elapsed = perf_counter() - started_at
+
+            provider_usage = response.usage or Usage()
+
+            steps_usage.append(
+                StepUsage(
+                    step=step + 1,
+                    usage=replace(provider_usage, latency_seconds=elapsed),
+                )
+            )
+
             if response.output_truncated:
-                return AgentRunResult(
+                return self._build_result(
                     response=response.content,
                     step_count=step + 1,
                     status=AgentRunStatus.FAILED,
@@ -127,6 +152,7 @@ class MainAgent:
                         f"(finish_reason={response.finish_reason})."
                     ),
                     error_code=AgentRunErrorCode.OUTPUT_TRUNCATED,
+                    steps_usage=steps_usage,
                 )
 
             if not response.tool_calls:
@@ -140,7 +166,7 @@ class MainAgent:
                             content=response.content or "", schema=output_config.schema
                         )
                     except StructuredOutputError as exc:
-                        return AgentRunResult(
+                        return self._build_result(
                             response=response.content,
                             step_count=step + 1,
                             status=AgentRunStatus.FAILED,
@@ -148,15 +174,17 @@ class MainAgent:
                             tool_errors=tool_errors,
                             error=str(exc),
                             error_code=(AgentRunErrorCode.INVALID_STRUCTURED_OUTPUT),
+                            steps_usage=steps_usage,
                         )
 
-                return AgentRunResult(
+                return self._build_result(
                     response=response.content or "",
                     step_count=step + 1,
                     status=AgentRunStatus.COMPLETED,
                     tool_calls=tool_calls,
                     tool_errors=tool_errors,
                     structured_output=structured_output,
+                    steps_usage=steps_usage,
                 )
 
             conversation.add_assistant_message(
@@ -170,12 +198,39 @@ class MainAgent:
                 tool_errors,
             )
 
-        return AgentRunResult(
+        return self._build_result(
             response=None,
             step_count=self.max_steps,
             status=AgentRunStatus.MAX_STEPS_REACHED,
             tool_calls=tool_calls,
             tool_errors=tool_errors,
+            steps_usage=steps_usage,
+        )
+
+    def _build_result(
+        self,
+        *,
+        response: str | None,
+        step_count: int,
+        status: AgentRunStatus,
+        steps_usage: list[StepUsage],
+        tool_calls: list[str] | None = None,
+        tool_errors: list[str] | None = None,
+        structured_output: Any | None = None,
+        error: str | None = None,
+        error_code: AgentRunErrorCode | None = None,
+    ) -> AgentRunResult:
+        return AgentRunResult(
+            response=response,
+            step_count=step_count,
+            status=status,
+            tool_calls=tool_calls or [],
+            tool_errors=tool_errors or [],
+            structured_output=structured_output,
+            error=error,
+            error_code=error_code,
+            usage=Usage.aggregate(item.usage for item in steps_usage),
+            steps_usage=steps_usage,
         )
 
     def _execute_tool_calls(

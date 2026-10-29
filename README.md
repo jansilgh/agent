@@ -11,6 +11,7 @@ A small, provider-agnostic Python library for building tool-using AI agents.
 - Lifecycle observability through an `AgentObserver`; `NullObserver` by default and `LoggingObserver` for standard logging.
 - Experimental, sandboxed tools for files (read/write/exists), directory listing and JSON reading, with protection against paths escaping the workspace root.
 - File inputs mapped to provider specific formats.
+- Usage tracking with provider-reported token counting and locally measured latency.
 
 ## Installation
 
@@ -105,7 +106,35 @@ registry.register(
 
 ## Run results
 
-`app.run(...)` returns an `AgentRunResult` with the final `response` sting (or `None`), a `step_count` integer, a `status` (`COMPLETED`, `MAX_STEPS_REACHED`, `FAILED`), the tools called, tool errors, a `structured_output` if configured (or `None`), an `error` string (or `None`) and an `error_code` (or `None`) on failure (`MODEL_ERROR`, `INVALID_STRUCTURED_OUTPUT`, `OUTPUT_TRUNCATED`).
+`app.run(...)` returns an `AgentRunResult` with the final `response` string (or `None`), a `step_count` integer, a `status` (`COMPLETED`, `MAX_STEPS_REACHED`, `FAILED`), the tools called, tool errors, a `structured_output` if configured (or `None`), an `error` string (or `None`) and an `error_code` (or `None`) on failure (`MODEL_ERROR`, `INVALID_STRUCTURED_OUTPUT`, `OUTPUT_TRUNCATED`). It also carries `usage` (aggregate for the run) and `steps_usage` (one entry per model call).
+
+### Usage
+
+```python
+usage = result.usage
+
+print(f"Input tokens: {usage.input_tokens}")
+print(f"Output tokens: {usage.output_tokens}")
+print(f"Reasoning tokens: {usage.reasoning_tokens}")
+print(f"Total tokens: {usage.total_tokens}")
+print(f"Model-call latency: {usage.latency_seconds} s")
+
+for item in result.steps_usage:
+    print(
+        f"Step {item.step}: "
+        f"input={item.usage.input_tokens}, "
+        f"output={item.usage.output_tokens}, "
+        f"reasoning={item.usage.reasoning_tokens}, "
+        f"latency={item.usage.latency_seconds} s"
+    )
+```
+
+- Token counts are reported by the provider and are `None` when unavailable. `total_tokens` is `None` unless both input and output counts are known.
+- `output_tokens` includes reasoning tokens when the provider reports them; `reasoning_tokens` exposes that part separately.
+- Run-level totals sum the known values across steps. The context is resent on every step, so `input_tokens` is the total input processed over the run, not the size of the context.
+- `latency_seconds` covers model calls only, including retries and backoff. It excludes context construction and tool execution.
+- A run that returns with `FAILED` or `MAX_STEPS_REACHED` still reports the usage of the steps it completed.
+
 
 ## Project layout
 

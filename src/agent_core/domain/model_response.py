@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from agent_core.domain.tool_call import ToolCall
+from agent_core.domain.usage import Usage
 
 
 @dataclass
@@ -9,6 +10,7 @@ class ModelResponse:
     tool_calls: list[ToolCall]
     finish_reason: str | None
     metadata: dict | None = None
+    usage: Usage | None = None
 
     @property
     def output_truncated(self) -> bool:
