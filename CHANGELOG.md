@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Codes for tool validation, execution and timeout errors.
+- Per-tool timeout configuration.
 - Usage tracking with provider-reported input, output and reasoning token counts and model-call latency, exposed as `Usage` and `StepUsage`.
 - `ModelResponse.usage`, `AgentRunResult.usage` (aggregate) and `AgentRunResult.steps_usage` (per step).
 - Usage parsing for Gemini and GlobAI responses.

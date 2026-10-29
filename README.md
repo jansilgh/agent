@@ -84,7 +84,7 @@ print(result.structured_output)
 
 ### Custom tools
 
-Register a `Tool` (name, function, description, JSON Schema for parameters) in a `ToolRegistry`:
+Register a `Tool` (name, function, description, JSON Schema for parameters, max_output_characters and timeout_seconds) in a `ToolRegistry`:
 
 ```python
 from agent_core import Tool, ToolRegistry
@@ -100,9 +100,12 @@ registry.register(
             "properties": {"text": {"type": "string"}},
             "required": ["text"],
         },
+        max_output_chars=10**256,
+        timeout_seconds=1e-10
     )
 )
 ```
+When a tool call hits timeout, the agent stops waiting for the result but the execution itself does not stop running. For example, a timed out tool call that creates a file and does not fail otherwise, eventually creates the file.
 
 ## Run results
 
