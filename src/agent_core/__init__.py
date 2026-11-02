@@ -10,6 +10,7 @@ from agent_core.agent.application import AgentApplication
 from agent_core.agent.context import ContextBuilder
 from agent_core.agent.context_policy import ContextPolicy
 from agent_core.agent.conversation import Conversation
+from agent_core.agent.conversation_store import ConversationStore
 from agent_core.agent.logging_observer import LoggingObserver
 from agent_core.agent.null_observer import NullObserver
 from agent_core.agent.token_counter import TokenCounter
@@ -32,6 +33,10 @@ from agent_core.domain.model_response import ModelResponse
 from agent_core.domain.structured_output_config import StructuredOutputConfig
 from agent_core.domain.tool import Tool
 from agent_core.domain.usage import StepUsage, Usage
+from agent_core.infra.conversation_store import (
+    InMemoryConversationStore,
+    JsonFileConversationStore,
+)
 from agent_core.infra.workspace import Workspace
 
 if TYPE_CHECKING:
@@ -78,10 +83,13 @@ __all__ = [
     "StructuredOutputConfig",
     "TokenCounter",
     "ToolRegistry",
+    "ConversationStore",
     "create_default_tool_registry",
     "Tool",
     "StepUsage",
     "Usage",
     "File",
     "Workspace",
+    "InMemoryConversationStore",
+    "JsonFileConversationStore",
 ]

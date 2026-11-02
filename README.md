@@ -12,6 +12,7 @@ A small, provider-agnostic Python library for building tool-using AI agents.
 - Experimental, sandboxed tools for files (read/write/exists), directory listing and JSON reading, with protection against paths escaping the workspace root.
 - File inputs mapped to provider specific formats.
 - Usage tracking with provider-reported token counting and locally measured latency.
+- Optional conversation persistence through a JSON file store or a store in memory.
 
 ## Installation
 
@@ -64,6 +65,50 @@ else:
 ```
 
 Reusing the same `Conversation` across calls keeps the history. A failed run does not modify it.
+
+### Persisting conversations
+
+`AgentApplication.run()` can load and save conversations through a `ConversationStore`. The library includes:
+
+- `InMemoryConversationStore`: stores conversations in memory for the lifetime of the process.
+- `JsonFileConversationStore`: stores conversations as JSON files and loads them in later runs.
+
+Pass both `conversation_id` and `store` to enable persistence:
+
+```python
+from agent_core import (
+    AgentApplication,
+    JsonFileConversationStore,
+)
+
+store = JsonFileConversationStore("./conversations")
+
+result = app.run(
+    text="List the files in my workspace.",
+    conversation_id="01",
+    store=store,
+)
+```
+
+And later, possibly after restarting the process:
+
+```python
+result = app.run(
+    text="Now summarize those files.",
+    conversation_id="session-001",
+    store=store,
+)
+```
+
+Old conversations retain their system prompt, even if they are edited through an `AgentApplication` instance with a different `AgentApplication.system_prompt`.
+
+### Persistence limitations
+
+- Only completed runs are saved. A failed or incomplete run does not update the conversation.
+- Files attached to messages are stored by path, not content. If a file is moved or deleted, later runs on that conversation may fail when the file is read.
+- Stores are not safe for concurrent runs on the same `conversation_id`. Last write wins.
+- If saving fails (for example, non-serializable provider metadata or a disk error), `run()` raises and the result is not returned.
+- Conversation IDs may only contain lowercase ASCII letters, digits, hyphens and underscores. Reserved names are not yet excluded.
 
 ### Structured output
 
@@ -145,6 +190,6 @@ for item in result.steps_usage:
 src/agent_core/
 ├── agent/    # orchestration: application, context, conversation, tool registry, observers
 ├── domain/   # core types and protocols: messages, Model, Tool, results, errors
-├── infra/    # providers (gemini, globai), HTTP retry, workspace
+├── infra/    # providers, HTTP retry, workspace, conversation stores
 └── tools/
 ```

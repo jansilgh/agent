@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Versioned JSON serialization and deserialization for conversations.
+- `ConversationStore` protocol.
+- `InMemoryConversationStore` for temporary conversation recall.
+- `JsonFileConversationStore` for longer term conversation persistence in JSON files.
+- Optional conversation loading and saving (after successful runs) through `AgentApplication.run()`.
 - Codes for tool validation, execution and timeout errors.
 - Per-tool timeout configuration.
 - Usage tracking with provider-reported input, output and reasoning token counts and model-call latency, exposed as `Usage` and `StepUsage`.
