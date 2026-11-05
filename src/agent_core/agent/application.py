@@ -1,5 +1,5 @@
 from agent_core.agent.agent_observer import AgentObserver
-from agent_core.agent.context import ContextBuilder
+from agent_core.agent.context_strategy import ContextStrategy
 from agent_core.agent.conversation import Conversation
 from agent_core.agent.conversation_store import ConversationStore
 from agent_core.agent.main_agent import MainAgent
@@ -17,7 +17,7 @@ class AgentApplication:
         self,
         model: Model,
         tool_registry: ToolRegistry,
-        context_builder: ContextBuilder,
+        context_strategy: ContextStrategy,
         max_steps: int = 10,
         observer: AgentObserver | None = None,
         system_prompt: str | None = None,
@@ -25,7 +25,7 @@ class AgentApplication:
         self.agent = MainAgent(
             model=model,
             tool_registry=tool_registry,
-            context_builder=context_builder,
+            context_strategy=context_strategy,
             max_steps=max_steps,
             observer=observer,
         )

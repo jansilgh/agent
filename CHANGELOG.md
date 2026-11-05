@@ -17,6 +17,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Usage tracking with provider-reported input, output and reasoning token counts and model-call latency, exposed as `Usage` and `StepUsage`.
 - `ModelResponse.usage`, `AgentRunResult.usage` (aggregate) and `AgentRunResult.steps_usage` (per step).
 - Usage parsing for Gemini and GlobAI responses.
+- `ContextStrategy` protocol and `ContextResult`. `ContextBuilder` is the default windowing strategy.
+- `SummarizingContextStrategy` and `SummarizationPolicy` for rolling summary of older turns applied at user turn boundaries.
+- `ContextSummary` stored on `Conversation` and persisted by `to_dict()`/`from_dict()`.
+- `AgentRunResult.context_usage` for summarization calls; `AgentRunResult.usage` now includes them.
+- `AgentRunErrorCode.CONTEXT_ERROR` and `ContextSummarizationError`.
+
+### Changed
+- `ContextBuilder.build()` returns `ContextResult` instead of `list[Message]`.
+- `AgentApplication` and `MainAgent` take `context_strategy` instead of `context_builder`.
+- Conversation serialization format is now version 2. Version 1 data is still readable.
 
 ## [0.3.0] - 2026-10-27
 

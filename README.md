@@ -146,7 +146,7 @@ registry.register(
             "required": ["text"],
         },
         max_output_chars=10**256,
-        timeout_seconds=1e-10
+        timeout_seconds=1e-10,
     )
 )
 ```

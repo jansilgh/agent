@@ -15,6 +15,7 @@ class AgentRunErrorCode(Enum):
     MODEL_ERROR = "model_error"
     INVALID_STRUCTURED_OUTPUT = "invalid_structured_output"
     OUTPUT_TRUNCATED = "output_truncated"
+    CONTEXT_ERROR = "context_error"
 
 
 @dataclass
@@ -29,3 +30,4 @@ class AgentRunResult:
     error_code: AgentRunErrorCode | None = None
     usage: Usage = field(default_factory=Usage)
     steps_usage: list[StepUsage] = field(default_factory=list)
+    context_usage: Usage = field(default_factory=Usage)

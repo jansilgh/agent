@@ -12,6 +12,9 @@ class Usage:
     Aggregates sum known token counts and do not imply complete accounting.
     latency_seconds measures the full model-call duration, including retries
     and backoff, and excluding context construction and tool execution.
+
+    Model calls performed during context construction are reported
+    through AgentRunResult.context_usage.
     """
 
     input_tokens: int | None = None

@@ -9,10 +9,13 @@ from agent_core.agent.agent_observer import AgentObserver
 from agent_core.agent.application import AgentApplication
 from agent_core.agent.context import ContextBuilder
 from agent_core.agent.context_policy import ContextPolicy
+from agent_core.agent.context_strategy import ContextResult, ContextStrategy
 from agent_core.agent.conversation import Conversation
 from agent_core.agent.conversation_store import ConversationStore
 from agent_core.agent.logging_observer import LoggingObserver
 from agent_core.agent.null_observer import NullObserver
+from agent_core.agent.summarization_policy import SummarizationPolicy
+from agent_core.agent.summarizing_context import SummarizingContextStrategy
 from agent_core.agent.token_counter import TokenCounter
 from agent_core.agent.tool_factory import create_default_tool_registry
 from agent_core.agent.tool_registry import ToolRegistry
@@ -21,10 +24,12 @@ from agent_core.domain.agent_run_result import (
     AgentRunResult,
     AgentRunStatus,
 )
+from agent_core.domain.context_summary import ContextSummary
 from agent_core.domain.file import File
 from agent_core.domain.model import Model
 from agent_core.domain.model_config import ModelConfig
 from agent_core.domain.model_error import (
+    ContextSummarizationError,
     ModelError,
     ModelProviderError,
     ModelProviderResponseError,
@@ -92,4 +97,10 @@ __all__ = [
     "Workspace",
     "InMemoryConversationStore",
     "JsonFileConversationStore",
+    "ContextResult",
+    "ContextStrategy",
+    "ContextSummary",
+    "ContextSummarizationError",
+    "SummarizationPolicy",
+    "SummarizingContextStrategy",
 ]

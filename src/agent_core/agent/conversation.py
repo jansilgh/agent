@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from agent_core.domain.context_summary import ContextSummary
 from agent_core.domain.file import File
 from agent_core.domain.message import (
     AssistantMessage,
@@ -14,13 +15,15 @@ from agent_core.domain.tool_call import ToolCall
 
 
 class Conversation:
-    SERIALIZATION_VERSION = 1
+    SERIALIZATION_VERSION = 2
+    SUPPORTED_VERSIONS = frozenset({1, 2})
 
     def __init__(
         self,
         system_prompt: str | None = None,
     ):
         self.messages: list[Message] = []
+        self.summary: ContextSummary | None = None
 
         if system_prompt:
             self.messages.append(SystemMessage(content=system_prompt))
@@ -66,6 +69,14 @@ class Conversation:
         data = {
             "version": self.SERIALIZATION_VERSION,
             "messages": [self._serialize_message(message) for message in self.messages],
+            "summary": (
+                None
+                if self.summary is None
+                else {
+                    "text": self.summary.text,
+                    "covered_messages": self.summary.covered_messages,
+                }
+            ),
         }
 
         normalized_data: dict[str, Any] = json.loads(json.dumps(data, allow_nan=False))
@@ -81,7 +92,11 @@ class Conversation:
 
         version = data.get("version")
 
-        if version != cls.SERIALIZATION_VERSION or isinstance(version, bool):
+        if (
+            not isinstance(version, int)
+            or isinstance(version, bool)
+            or version not in cls.SUPPORTED_VERSIONS
+        ):
             raise ValueError(
                 f"Unsupported conversation serialization version: {version!r}"
             )
@@ -100,6 +115,13 @@ class Conversation:
                 raise ValueError(f"Invalid message at index {index}: {exc}") from exc
 
             conversation.messages.append(message)
+
+        summary_data = data.get("summary")
+
+        if summary_data is not None:
+            conversation.summary = cls._deserialize_summary(
+                summary_data, message_count=len(conversation.messages)
+            )
 
         return conversation
 
@@ -188,3 +210,23 @@ class Conversation:
             )
 
         raise ValueError(f"Unknown message role: {role!r}")
+
+    @staticmethod
+    def _deserialize_summary(data: Any, message_count: int) -> ContextSummary:
+        if not isinstance(data, dict):
+            raise ValueError("Conversation summary must be a dictionary.")
+
+        try:
+            summary = ContextSummary(
+                text=data["text"],
+                covered_messages=data["covered_messages"],
+            )
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"Invalid conversation summary: {exc}") from exc
+
+        if summary.covered_messages > message_count:
+            raise ValueError(
+                "Conversation summary covers more messages than the conversation has."
+            )
+
+        return summary

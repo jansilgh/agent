@@ -1,5 +1,6 @@
 from agent_core.agent.approximate_token_counter import ApproximateTokenCounter
 from agent_core.agent.context_policy import ContextPolicy
+from agent_core.agent.context_strategy import ContextResult
 from agent_core.agent.context_unit import ContextUnit
 from agent_core.agent.conversation import Conversation
 from agent_core.agent.token_counter import TokenCounter
@@ -24,7 +25,7 @@ class ContextBuilder:
         self,
         conversation: Conversation,
         system_instruction: str | None = None,
-    ) -> list[Message]:
+    ) -> ContextResult:
 
         messages = conversation.get_messages()
 
@@ -57,7 +58,9 @@ class ContextBuilder:
 
         selected_units = self._select_units(units)
 
-        return [message for unit in selected_units for message in unit.messages]
+        return ContextResult(
+            messages=[message for unit in selected_units for message in unit.messages]
+        )
 
     def _group_messages(self, messages: list[Message]) -> list[ContextUnit]:
 

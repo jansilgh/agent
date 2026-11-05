@@ -4,7 +4,7 @@ from time import perf_counter
 from typing import Any
 
 from agent_core.agent.agent_observer import AgentObserver
-from agent_core.agent.context import ContextBuilder
+from agent_core.agent.context_strategy import ContextStrategy
 from agent_core.agent.conversation import Conversation
 from agent_core.agent.null_observer import NullObserver
 from agent_core.agent.structured_output import (
@@ -20,7 +20,10 @@ from agent_core.domain.agent_run_result import (
 from agent_core.domain.file import File
 from agent_core.domain.message import SystemMessage, ToolCall
 from agent_core.domain.model import Model
-from agent_core.domain.model_error import ModelProviderError
+from agent_core.domain.model_error import (
+    ModelError,
+    ModelProviderError,
+)
 from agent_core.domain.structured_output_config import StructuredOutputConfig
 from agent_core.domain.usage import StepUsage, Usage
 
@@ -30,7 +33,7 @@ class MainAgent:
         self,
         model: Model,
         tool_registry: ToolRegistry,
-        context_builder: ContextBuilder,
+        context_strategy: ContextStrategy,
         max_steps: int = 10,
         observer: AgentObserver | None = None,
     ):
@@ -39,7 +42,7 @@ class MainAgent:
         self.model = model
         self.max_steps = max_steps
         self.tool_registry = tool_registry
-        self.context_builder = context_builder
+        self.context_strategy = context_strategy
         self.observer = observer if observer is not None else NullObserver()
 
     def run(
@@ -50,6 +53,7 @@ class MainAgent:
         output_config: StructuredOutputConfig | None = None,
     ) -> AgentRunResult:
         original_message_count = len(conversation.messages)
+        original_summary = conversation.summary
 
         self.observer.on_agent_started()
 
@@ -62,6 +66,7 @@ class MainAgent:
             )
         except Exception:
             del conversation.messages[original_message_count:]
+            conversation.summary = original_summary
             self.observer.on_agent_stopped(AgentRunStatus.FAILED)
             raise
 
@@ -69,6 +74,7 @@ class MainAgent:
             self.observer.on_agent_finished()
         else:
             del conversation.messages[original_message_count:]
+            conversation.summary = original_summary
             self.observer.on_agent_stopped(result.status)
 
         return result
@@ -83,6 +89,7 @@ class MainAgent:
         tool_calls: list[str] = []
         tool_errors: list[str] = []
         steps_usage: list[StepUsage] = []
+        context_usages: list[Usage] = []
 
         conversation.add_user_message(
             text=text,
@@ -92,17 +99,37 @@ class MainAgent:
         for step in range(self.max_steps):
             self.observer.on_step_started(step + 1)
 
-            if output_config is None:
-                context = self.context_builder.build(conversation)
-            else:
-                effective_instruction = self._build_effective_system_instruction(
-                    conversation,
-                    output_config,
+            instruction = (
+                self._build_effective_system_instruction(conversation, output_config)
+                if output_config is not None
+                else None
+            )
+
+            try:
+                built = self.context_strategy.build(
+                    conversation=conversation,
+                    system_instruction=instruction,
+                )
+            except ModelError as exc:
+                return self._build_result(
+                    response=None,
+                    step_count=step + 1,
+                    status=AgentRunStatus.FAILED,
+                    tool_calls=tool_calls,
+                    tool_errors=tool_errors,
+                    error=str(exc),
+                    error_code=AgentRunErrorCode.CONTEXT_ERROR,
+                    steps_usage=steps_usage,
+                    context_usages=context_usages,
                 )
 
-                context = self.context_builder.build(
-                    conversation=conversation, system_instruction=effective_instruction
-                )
+            if built.usage is not None:
+                context_usages.append(built.usage)
+
+            if built.summary is not None:
+                conversation.summary = built.summary
+
+            context = built.messages
 
             started_at = perf_counter()
 
@@ -127,6 +154,7 @@ class MainAgent:
                     error=str(exc),
                     error_code=AgentRunErrorCode.MODEL_ERROR,
                     steps_usage=steps_usage,
+                    context_usages=context_usages,
                 )
 
             elapsed = perf_counter() - started_at
@@ -153,6 +181,7 @@ class MainAgent:
                     ),
                     error_code=AgentRunErrorCode.OUTPUT_TRUNCATED,
                     steps_usage=steps_usage,
+                    context_usages=context_usages,
                 )
 
             if not response.tool_calls:
@@ -175,6 +204,7 @@ class MainAgent:
                             error=str(exc),
                             error_code=(AgentRunErrorCode.INVALID_STRUCTURED_OUTPUT),
                             steps_usage=steps_usage,
+                            context_usages=context_usages,
                         )
 
                 return self._build_result(
@@ -185,6 +215,7 @@ class MainAgent:
                     tool_errors=tool_errors,
                     structured_output=structured_output,
                     steps_usage=steps_usage,
+                    context_usages=context_usages,
                 )
 
             conversation.add_assistant_message(
@@ -205,6 +236,7 @@ class MainAgent:
             tool_calls=tool_calls,
             tool_errors=tool_errors,
             steps_usage=steps_usage,
+            context_usages=context_usages,
         )
 
     def _build_result(
@@ -214,6 +246,7 @@ class MainAgent:
         step_count: int,
         status: AgentRunStatus,
         steps_usage: list[StepUsage],
+        context_usages: list[Usage],
         tool_calls: list[str] | None = None,
         tool_errors: list[str] | None = None,
         structured_output: Any | None = None,
@@ -229,8 +262,11 @@ class MainAgent:
             structured_output=structured_output,
             error=error,
             error_code=error_code,
-            usage=Usage.aggregate(item.usage for item in steps_usage),
+            usage=Usage.aggregate(
+                [*(item.usage for item in steps_usage), *context_usages]
+            ),
             steps_usage=steps_usage,
+            context_usage=Usage.aggregate(context_usages),
         )
 
     def _execute_tool_calls(
