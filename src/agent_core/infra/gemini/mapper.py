@@ -14,6 +14,25 @@ from agent_core.domain.tool_call import ToolCall
 from agent_core.domain.usage import Usage
 from agent_core.infra.usage_mapper import as_token_count
 
+_RESPONSE_SCHEMA_KEYS = frozenset(
+    {
+        "type",
+        "format",
+        "description",
+        "nullable",
+        "enum",
+        "properties",
+        "required",
+        "items",
+        "minItems",
+        "maxItems",
+        "minimum",
+        "maximum",
+        "anyOf",
+        "propertyOrdering",
+    }
+)
+
 
 class GeminiMapper:
     def format_message(self, message: Message) -> dict:
@@ -187,3 +206,47 @@ class GeminiMapper:
             formatted_schema["items"] = self.format_schema(formatted_schema["items"])
 
         return formatted_schema
+
+    def format_response_schema(self, schema: dict) -> dict:
+        """Reduce a JSON Schema to the subset accepted by Gemini's responseSchema.
+
+        Unsupported keywords are dropped. The local validator still enforces
+        the full schema, so dropping them only weakens provider-side guidance.
+        """
+        if "$ref" in schema:
+            raise ValueError(
+                "Native Gemini schema enforcement does not support $ref. "
+                "Inline the definition or disable native_structured_output."
+            )
+
+        result: dict = {}
+
+        for key, value in schema.items():
+            if key not in _RESPONSE_SCHEMA_KEYS:
+                continue
+
+            if key == "properties":
+                result[key] = {
+                    name: self.format_response_schema(sub_schema)
+                    for name, sub_schema in value.items()
+                }
+
+            elif key == "items":
+                result[key] = self.format_response_schema(value)
+
+            elif key == "anyOf":
+                result[key] = [self.format_response_schema(item) for item in value]
+
+            elif key == "type" and isinstance(value, list):
+                non_null = [item for item in value if item != "null"]
+
+                if len(non_null) == 1:
+                    result["type"] = non_null[0]
+
+                if "null" in value:
+                    result["nullable"] = True
+
+            else:
+                result[key] = value
+
+        return result

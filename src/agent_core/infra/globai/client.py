@@ -4,6 +4,7 @@ from agent_core.domain.message import Message
 from agent_core.domain.model_config import ModelConfig
 from agent_core.domain.model_error import ModelProviderError, ModelProviderResponseError
 from agent_core.domain.model_response import ModelResponse
+from agent_core.domain.structured_output_config import StructuredOutputConfig
 from agent_core.domain.tool import Tool
 from agent_core.domain.usage import Usage
 from agent_core.infra.globai.mapper import GlobAIMapper
@@ -35,7 +36,10 @@ class GlobAIClient:
         }
 
     def chat(
-        self, messages: list[Message], tools: list[Tool] | None = None
+        self,
+        messages: list[Message],
+        tools: list[Tool] | None = None,
+        output_config: StructuredOutputConfig | None = None,
     ) -> ModelResponse:
         url = f"{self.base_url}/v1/chat/completions"
 
@@ -54,6 +58,15 @@ class GlobAIClient:
 
         if tools:
             payload["tools"] = [self.mapper.format_tool(tool) for tool in tools]
+
+        if (
+            output_config is not None
+            and self.config.native_structured_output
+            and not tools
+        ):
+            payload["response_format"] = self.mapper.format_response_format(
+                output_config
+            )
 
         try:
             response = request_with_retry(

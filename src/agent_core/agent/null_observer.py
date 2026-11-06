@@ -27,3 +27,6 @@ class NullObserver:
 
     def on_agent_stopped(self, status: AgentRunStatus) -> None:
         pass
+
+    def on_repair_attempt(self, attempt: int, error: str) -> None:
+        pass

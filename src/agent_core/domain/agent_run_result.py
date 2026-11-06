@@ -31,3 +31,5 @@ class AgentRunResult:
     usage: Usage = field(default_factory=Usage)
     steps_usage: list[StepUsage] = field(default_factory=list)
     context_usage: Usage = field(default_factory=Usage)
+    repair_attempts: int = 0
+    repair_errors: list[str] = field(default_factory=list)

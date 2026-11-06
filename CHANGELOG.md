@@ -22,11 +22,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ContextSummary` stored on `Conversation` and persisted by `to_dict()`/`from_dict()`.
 - `AgentRunResult.context_usage` for summarization calls; `AgentRunResult.usage` now includes them.
 - `AgentRunErrorCode.CONTEXT_ERROR` and `ContextSummarizationError`.
+- Structured output repair loop: on parse or schema validation failure the agent sends the validation error back to the model and retries up to `StructuredOutputConfig.max_repair_attempts` (default 2). Repair exchanges are not stored in the conversation.
+- `on_repair_attempt()` method to the `AgentObserver` protocol and implementations.
+- `AgentRunResult.repair_attempts` and `AgentRunResult.repair_errors`.
+- Opt-in native schema enforcement through `ModelConfig.native_structured_output`: Gemini `responseMimeType` + `responseSchema`, GlobAI `response_format` (`json_schema`) not verified yet. Used only when no tools are sent. Otherwise the prompted approach is used.
 
 ### Changed
 - `ContextBuilder.build()` returns `ContextResult` instead of `list[Message]`.
 - `AgentApplication` and `MainAgent` take `context_strategy` instead of `context_builder`.
 - Conversation serialization format is now version 2. Version 1 data is still readable.
+- `Model.chat()` accepts an optional `output_config`. Custom `Model` implementations must accept it.
+- `AgentObserver` has a new `on_repair_attempt` method. Custom observers must implement it.
+- Invalid structured output is now retried by default. Use `max_repair_attempts=0` for the previous behavior, ie not retrying by default.
+- Schema validation errors include the JSON path of the failure.
+- `StructuredOutputConfig.name` is validated (1-64 chars: letters, digits, `-`, `_`).
 
 ## [0.3.0] - 2026-10-27
 

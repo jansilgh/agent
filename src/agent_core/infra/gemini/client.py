@@ -1,3 +1,5 @@
+from typing import Any
+
 import requests
 
 from agent_core.domain.message import (
@@ -7,6 +9,7 @@ from agent_core.domain.message import (
 from agent_core.domain.model_config import ModelConfig
 from agent_core.domain.model_error import ModelProviderError, ModelProviderResponseError
 from agent_core.domain.model_response import ModelResponse
+from agent_core.domain.structured_output_config import StructuredOutputConfig
 from agent_core.domain.tool import Tool
 from agent_core.infra.gemini.mapper import GeminiMapper
 from agent_core.infra.http_retry import request_with_retry
@@ -36,7 +39,10 @@ class GeminiClient:
         }
 
     def chat(
-        self, messages: list[Message], tools: list[Tool] | None = None
+        self,
+        messages: list[Message],
+        tools: list[Tool] | None = None,
+        output_config: StructuredOutputConfig | None = None,
     ) -> ModelResponse:
 
         url = f"{self.base_url}/models/{self.config.model_name}:generateContent"
@@ -55,12 +61,24 @@ class GeminiClient:
 
             contents.append(self.mapper.format_message(message))
 
-        payload = {
+        generation_config: dict[str, Any] = {
+            "temperature": self.config.temperature,
+            "maxOutputTokens": self.config.max_tokens,
+        }
+
+        if (
+            output_config is not None
+            and self.config.native_structured_output
+            and not tools
+        ):
+            generation_config["responseMimeType"] = "application/json"
+            generation_config["responseSchema"] = self.mapper.format_response_schema(
+                output_config.schema
+            )
+
+        payload: dict[str, Any] = {
             "contents": contents,
-            "generationConfig": {
-                "temperature": self.config.temperature,
-                "maxOutputTokens": self.config.max_tokens,
-            },
+            "generationConfig": generation_config,
         }
 
         if system_instruction is not None:

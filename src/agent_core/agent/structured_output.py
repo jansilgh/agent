@@ -32,7 +32,8 @@ class StructuredOutputValidator:
             validate(instance=data, schema=schema)
         except ValidationError as exc:
             raise StructuredOutputValidationError(
-                f"Model response does not match the schema: {exc.message}"
+                f"Model response does not match the schema at {exc.json_path}: "
+                f"{exc.message}"
             ) from exc
 
         return data

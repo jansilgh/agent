@@ -38,3 +38,6 @@ class LoggingObserver:
 
     def on_agent_stopped(self, status: AgentRunStatus) -> None:
         logger.warning("Agent run stopped with status: %s", status.value)
+
+    def on_repair_attempt(self, attempt: int, error: str) -> None:
+        logger.warning("Structured output repair attempt %d: %s", attempt, error)

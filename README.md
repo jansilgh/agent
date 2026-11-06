@@ -7,7 +7,8 @@ A small, provider-agnostic Python library for building tool-using AI agents.
 - Provider-agnostic orchestration via `AgentApplication` and a `Model` protocol, with built-in Gemini and GlobAI clients.
 - Tool calling with JSON Schema argument validation.
 - Conversation history divided in system, user, assistant, and tool messages with a context builder that enforces message and token budgets without splitting tool-call groups.
-- Optional per-run JSON output, parsed and validated against a JSON Schema.
+- Optional per-run structured JSON output, parsed and validated against a JSON Schema, with automatic repair retries on invalid responses by default.
+- Optional native structured output enforcement for Gemini and GlobAI, with prompt based fallback.
 - Lifecycle observability through an `AgentObserver`; `NullObserver` by default and `LoggingObserver` for standard logging.
 - Experimental, sandboxed tools for files (read/write/exists), directory listing and JSON reading, with protection against paths escaping the workspace root.
 - File inputs mapped to provider specific formats.
@@ -51,7 +52,7 @@ client = GeminiClient(
 app = AgentApplication(
     model=client,
     tool_registry=create_default_tool_registry(Workspace("lab")),
-    context_builder=ContextBuilder(),
+    context_strategy=ContextBuilder(),
     observer=LoggingObserver(),
 )
 
@@ -112,20 +113,71 @@ Old conversations retain their system prompt, even if they are edited through an
 
 ### Structured output
 
+Request JSON output validated against a JSON Schema:
+
 ```python
 from agent_core import StructuredOutputConfig
 
-config = StructuredOutputConfig(
-    schema={
-        "type": "object",
-        "properties": {"summary": {"type": "string"}},
-        "required": ["summary"],
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "category": {"type": "string", "enum": ["billing", "technical", "other"]},
+        "priority": {"type": "integer", "minimum": 1, "maximum": 5},
     },
+    "required": ["category", "priority"],
+    "additionalProperties": False,
+}
+
+config = StructuredOutputConfig(
+    schema=SCHEMA,
+    max_repair_attempts=2,
 )
 
-result = app.run(text="Summarize the workspace.", output_config=config)
-print(result.structured_output)
+
+result = app.run(text="Classify this support request: (...)", output_config=config)
+
+if result.status == AgentRunStatus.COMPLETED:
+    print(result.structured_output)
+    print(result.repair_attempts)
+    print(result.repair_errors)
 ```
+
+When the model returns invalid JSON or JSON that violates the schema, the agent
+sends the validation error back to the model and requests a corrected response.
+
+- `max_repair_attempts` defaults to 2. Set it to 0 to disable automatic retries.
+- Each repair attempt consumes one agent step and contributes to usage tracking.
+- Repair exchanges are not stored in the conversation history. Only the final
+  valid response is persisted.
+- `repair_attempts` reports the number of retries performed.
+- `repair_errors` contains the validation errors that triggered those retries.
+
+Optionally let the provider enforce the schema. Native enforcement is
+optional through `ModelConfig.native_structured_output` (default: `False`):
+
+```python
+model = GeminiClient(
+    ModelConfig(
+        model_name="<model-name>",
+        native_structured_output=True,
+    ),
+    base_url="<GEMINI_BASE_URL>",
+    api_key="<GEMINI_API_KEY>",
+)
+```
+
+Supported implementations:
+
+- Gemini: `responseMimeType` and `responseSchema`.
+- GlobAI: OpenAI-compatible `response_format` with `json_schema`. 
+
+Native enforcement is used only when no tools are sent. Otherwise the agent
+uses prompted instructions.
+
+Schema enforcement on the provider's side supports only a subset of JSON Schema.
+The local `StructuredOutputValidator` remains authoritative and always validates
+the final response. The repair loop also remains active when native enforcement
+is enabled.
 
 ### Custom tools
 
@@ -154,7 +206,20 @@ When a tool call hits timeout, the agent stops waiting for the result but the ex
 
 ## Run results
 
-`app.run(...)` returns an `AgentRunResult` with the final `response` string (or `None`), a `step_count` integer, a `status` (`COMPLETED`, `MAX_STEPS_REACHED`, `FAILED`), the tools called, tool errors, a `structured_output` if configured (or `None`), an `error` string (or `None`) and an `error_code` (or `None`) on failure (`MODEL_ERROR`, `INVALID_STRUCTURED_OUTPUT`, `OUTPUT_TRUNCATED`). It also carries `usage` (aggregate for the run) and `steps_usage` (one entry per model call).
+`app.run(...)` returns an `AgentRunResult` with:
+
+- `response`: final response string, or `None`.
+- `step_count`: number of agent steps consumed.
+- `status`: `COMPLETED`, `MAX_STEPS_REACHED`, or `FAILED`.
+- `tool_calls`: names of tools called.
+- `tool_errors`: errors encountered during tool execution.
+- `structured_output`: parsed and validated JSON, or `None`.
+- `repair_attempts`: number of structured-output repair retries performed.
+- `repair_errors`: validation errors that triggered repair retries.
+- `error` and `error_code`: failure details, when applicable.
+- `usage`: aggregate usage for the run.
+- `steps_usage`: usage breakdown for each model call.
+- `context_usage`: aggregate usage for context summarization calls.
 
 ### Usage
 
