@@ -248,6 +248,88 @@ for item in result.steps_usage:
 - `latency_seconds` covers model calls only, including retries and backoff. It excludes context construction and tool execution.
 - A run that returns with `FAILED` or `MAX_STEPS_REACHED` still reports the usage of the steps it completed.
 
+## Token counting
+
+Context strategies decide what to send to the model using a `TokenCounter`:
+
+```python
+class TokenCounter(Protocol):
+    def count_message(self, message: Message) -> int: ...
+```
+
+The default is `ApproximateTokenCounter` (4 characters per token). It needs no
+dependencies, is deterministic and is good enough to protect against runaway context.
+
+### Plug a real tokenizer
+
+Wrap any `str -> int` function with `TextTokenCounter`. Use the same counter in every
+component that budgets tokens.
+
+```python
+import tiktoken
+
+from agent_core import (
+    ContextBuilder,
+    ContextPolicy,
+    SummarizationPolicy,
+    SummarizingContextStrategy,
+    TextTokenCounter,
+)
+
+encoding = tiktoken.get_encoding("cl100k_base")
+
+counter = TextTokenCounter(
+    lambda text: len(encoding.encode(text, disallowed_special=())),
+    tokens_per_message=3,  # framing overhead, calibrate for each provider
+)
+
+strategy = ContextBuilder(
+    policy=ContextPolicy(max_tokens=8000),
+    token_counter=counter,
+)
+```
+
+With summarization, pass the counter to the inner window as well if you provide your own
+`inner`. The default inner reuses the counter you pass to the strategy.
+
+```python
+inner = ContextBuilder(policy=ContextPolicy(max_tokens=8000), token_counter=counter)
+
+strategy = SummarizingContextStrategy(
+    model=model,
+    policy=SummarizationPolicy(trigger_tokens=6000),  # below the window's max_tokens
+    inner=inner,
+    token_counter=counter,  # must be the same object/behavior as inner's counter
+)
+```
+
+Hugging Face `tokenizers` works the same way:
+
+```python
+from tokenizers import Tokenizer
+
+tokenizer = Tokenizer.from_pretrained("<model-id>")
+counter = TextTokenCounter(lambda text: len(tokenizer.encode(text).ids))
+```
+
+A tokenizer that matches the model behind each provider should be used.
+
+### Writing a custom `TokenCounter`
+
+Anything with `count_message(message) -> int` works. It must return a non-negative integer
+and be deterministic. If it calls a remote token counting API, raise `ModelProviderError`
+on expected failures so that the run then ends with `AgentRunErrorCode.CONTEXT_ERROR`
+instead of an unhandled exception. Such a counter is called many times per run,
+so you may want to cache it.
+
+### What counters do and do not see
+
+- Counters see messages only. Tool declarations and provider framing are not included,
+  so provider reported `Usage.input_tokens` is higher than the summed estimate. Leave
+  headroom in `max_tokens`.
+- Attached files cost 0 tokens unless you set `tokens_per_file`.
+- Repair loop retries are appended after the context is built and are not budgeted.
+````
 
 ## Project layout
 

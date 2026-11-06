@@ -26,6 +26,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `on_repair_attempt()` method to the `AgentObserver` protocol and implementations.
 - `AgentRunResult.repair_attempts` and `AgentRunResult.repair_errors`.
 - Opt-in native schema enforcement through `ModelConfig.native_structured_output`: Gemini `responseMimeType` + `responseSchema`, GlobAI `response_format` (`json_schema`) not verified yet. Used only when no tools are sent. Otherwise the prompted approach is used.
+- Add `TextTokenCounter` as an adapter for integrating external text tokenizers
+  with the `TokenCounter` protocol.
 
 ### Changed
 - `ContextBuilder.build()` returns `ContextResult` instead of `list[Message]`.
