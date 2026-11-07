@@ -119,12 +119,26 @@ class ContextBuilder:
         if self.policy.max_tokens is not None and token_count > self.policy.max_tokens:
             raise ValueError("Mandatory messages exceed the configured token budget.")
 
-        if optional_units and self.policy.max_tokens is not None:
+        if optional_units:
             newest_unit = optional_units[-1][1]
 
-            if self._count_tokens_in_unit(newest_unit) > self.policy.max_tokens:
+            if (
+                self.policy.max_tokens is not None
+                and token_count + self._count_tokens_in_unit(newest_unit)
+                > self.policy.max_tokens
+            ):
                 raise ValueError(
-                    "Newest context unit exceeds the configured token budget."
+                    "Mandatory messages plus the newest context unit exceed "
+                    "the configured token budget."
+                )
+
+            if (
+                self.policy.max_messages is not None
+                and message_count + len(newest_unit.messages) > self.policy.max_messages
+            ):
+                raise ValueError(
+                    "Mandatory messages plus the newest context unit exceed "
+                    "the configured message budget."
                 )
 
         for original_index, unit in reversed(optional_units):

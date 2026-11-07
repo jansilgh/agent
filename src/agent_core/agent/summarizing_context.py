@@ -204,8 +204,8 @@ class SummarizingContextStrategy:
 
         request: list[Message] = [
             SystemMessage(
-                content=self.summarizer_prompt.format(
-                    max_words=self.policy.max_summary_words
+                content=self.summarizer_prompt.replace(
+                    "{max_words}", str(self.policy.max_summary_words)
                 )
             ),
             UserMessage(text="\n\n".join(sections)),

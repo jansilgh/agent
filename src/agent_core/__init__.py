@@ -28,6 +28,13 @@ from agent_core.domain.agent_run_result import (
 )
 from agent_core.domain.context_summary import ContextSummary
 from agent_core.domain.file import File
+from agent_core.domain.message import (
+    AssistantMessage,
+    Message,
+    SystemMessage,
+    ToolMessage,
+    UserMessage,
+)
 from agent_core.domain.model import Model
 from agent_core.domain.model_config import ModelConfig
 from agent_core.domain.model_error import (
@@ -39,6 +46,8 @@ from agent_core.domain.model_error import (
 from agent_core.domain.model_response import ModelResponse
 from agent_core.domain.structured_output_config import StructuredOutputConfig
 from agent_core.domain.tool import Tool
+from agent_core.domain.tool_call import ToolCall
+from agent_core.domain.tool_result import ToolErrorCode, ToolResult
 from agent_core.domain.usage import StepUsage, Usage
 from agent_core.infra.conversation_store import (
     InMemoryConversationStore,
@@ -107,4 +116,12 @@ __all__ = [
     "ContextSummarizationError",
     "SummarizationPolicy",
     "SummarizingContextStrategy",
+    "AssistantMessage",
+    "Message",
+    "SystemMessage",
+    "ToolCall",
+    "ToolErrorCode",
+    "ToolMessage",
+    "ToolResult",
+    "UserMessage",
 ]
