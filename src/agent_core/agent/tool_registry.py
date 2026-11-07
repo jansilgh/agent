@@ -1,4 +1,4 @@
-from queue import Queue
+from queue import Empty, Queue
 from threading import Thread
 from typing import Any
 
@@ -91,7 +91,16 @@ class ToolRegistry:
                 error_code=ToolErrorCode.TIMEOUT,
             )
 
-        succeeded, result = result_queue.get()
+        try:
+            succeeded, result = result_queue.get_nowait()
+        except Empty:
+            error = f"Tool '{name}' terminated without returning a result."
+            return ToolResult(
+                successful=False,
+                content=error,
+                error=error,
+                error_code=ToolErrorCode.EXECUTION_ERROR,
+            )
 
         if not succeeded:
             error = f"{type(result).__name__}: {result}"
