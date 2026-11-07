@@ -86,7 +86,7 @@ store = JsonFileConversationStore("./conversations")
 
 result = app.run(
     text="List the files in my workspace.",
-    conversation_id="01",
+    conversation_id="session-001",
     store=store,
 )
 ```
@@ -169,7 +169,7 @@ model = GeminiClient(
 Supported implementations:
 
 - Gemini: `responseMimeType` and `responseSchema`.
-- GlobAI: OpenAI-compatible `response_format` with `json_schema`. 
+- GlobAI: OpenAI-compatible `response_format` with `json_schema`.
 
 Native enforcement is used only when no tools are sent. Otherwise the agent
 uses prompted instructions.
@@ -181,7 +181,7 @@ is enabled.
 
 ### Custom tools
 
-Register a `Tool` (name, function, description, JSON Schema for parameters, max_output_characters and timeout_seconds) in a `ToolRegistry`:
+Register a `Tool` (name, function, description, JSON Schema for parameters, and optionally `max_output_chars` (default 10,000) and `timeout_seconds` (default 30)) in a `ToolRegistry`:
 
 ```python
 from agent_core import Tool, ToolRegistry
@@ -197,8 +197,8 @@ registry.register(
             "properties": {"text": {"type": "string"}},
             "required": ["text"],
         },
-        max_output_chars=10**256,
-        timeout_seconds=1e-10,
+        max_output_chars=10_000,
+        timeout_seconds=5.0,
     )
 )
 ```
@@ -329,7 +329,6 @@ so you may want to cache it.
   headroom in `max_tokens`.
 - Attached files cost 0 tokens unless you set `tokens_per_file`.
 - Repair loop retries are appended after the context is built and are not budgeted.
-````
 
 ## Project layout
 

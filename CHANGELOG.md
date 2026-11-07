@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-08
+
 ### Added
 - Versioned JSON serialization and deserialization for conversations.
 - `ConversationStore` protocol.
@@ -25,9 +27,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Structured output repair loop: on parse or schema validation failure the agent sends the validation error back to the model and retries up to `StructuredOutputConfig.max_repair_attempts` (default 2). Repair exchanges are not stored in the conversation.
 - `on_repair_attempt()` method to the `AgentObserver` protocol and implementations.
 - `AgentRunResult.repair_attempts` and `AgentRunResult.repair_errors`.
-- Opt-in native schema enforcement through `ModelConfig.native_structured_output`: Gemini `responseMimeType` + `responseSchema`, GlobAI `response_format` (`json_schema`) not verified yet. Used only when no tools are sent. Otherwise the prompted approach is used.
+- Optional native schema enforcement through `ModelConfig.native_structured_output`: Gemini `responseMimeType` + `responseSchema`, GlobAI `response_format` (`json_schema`). Used only when no tools are sent. Otherwise the prompted approach is used.
 - Add `TextTokenCounter` as an adapter for integrating external text tokenizers
   with the `TokenCounter` protocol.
+- Export `Message` types, `ToolCall`, `ToolResult` and `ToolErrorCode` from `agent_core`.
 
 ### Changed
 - `ContextBuilder.build()` returns `ContextResult` instead of `list[Message]`.
@@ -38,6 +41,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Invalid structured output is now retried by default. Use `max_repair_attempts=0` for the previous behavior, ie not retrying by default.
 - Schema validation errors include the JSON path of the failure.
 - `StructuredOutputConfig.name` is validated (1-64 chars: letters, digits, `-`, `_`).
+
+### Fixed
+- A tool that terminated its worker thread without returning, eg by raising `SystemExit`, no longer blocks the agent. It is reported as an execution error.
+- `ContextBuilder` now raises when the mandatory messages plus the newest context unit exceed the budget, instead of sending a context without conversation content.
+- Provider token counts that are booleans are no longer accepted as counts.
+- `SummarizingContextStrategy` no longer fails on custom summarizer prompts that contain literal braces.
 
 ## [0.3.0] - 2026-10-27
 
