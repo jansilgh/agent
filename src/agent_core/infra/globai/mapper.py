@@ -9,6 +9,7 @@ from agent_core.domain.message import (
     ToolMessage,
     UserMessage,
 )
+from agent_core.domain.structured_output_config import StructuredOutputConfig
 from agent_core.domain.tool import Tool
 from agent_core.domain.tool_call import ToolCall
 
@@ -103,3 +104,17 @@ class GlobAIMapper:
             name=function["name"],
             arguments=json.loads(function["arguments"]),
         )
+
+    def format_response_format(
+        self,
+        output_config: StructuredOutputConfig,
+    ) -> dict:
+        return {
+            "type": "json_schema",
+            "json_schema": {
+                "name": output_config.name,
+                "description": output_config.description,
+                "schema": output_config.schema,
+                "strict": False,
+            },
+        }

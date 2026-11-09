@@ -1,7 +1,10 @@
 import json
+from dataclasses import dataclass, field, replace
+from time import perf_counter
+from typing import Any
 
 from agent_core.agent.agent_observer import AgentObserver
-from agent_core.agent.context import ContextBuilder
+from agent_core.agent.context_strategy import ContextStrategy
 from agent_core.agent.conversation import Conversation
 from agent_core.agent.null_observer import NullObserver
 from agent_core.agent.structured_output import (
@@ -15,10 +18,30 @@ from agent_core.domain.agent_run_result import (
     AgentRunStatus,
 )
 from agent_core.domain.file import File
-from agent_core.domain.message import SystemMessage, ToolCall
+from agent_core.domain.message import (
+    AssistantMessage,
+    Message,
+    SystemMessage,
+    ToolCall,
+    UserMessage,
+)
 from agent_core.domain.model import Model
-from agent_core.domain.model_error import ModelProviderError
+from agent_core.domain.model_error import (
+    ModelError,
+    ModelProviderError,
+)
 from agent_core.domain.structured_output_config import StructuredOutputConfig
+from agent_core.domain.usage import StepUsage, Usage
+
+_MAX_REPAIR_ERROR_CHARS = 1000
+
+
+@dataclass
+class _RepairState:
+    """Repair bookkeeping for one run, reported on AgentRunResult."""
+
+    attempts: int = 0
+    errors: list[str] = field(default_factory=list)
 
 
 class MainAgent:
@@ -26,7 +49,7 @@ class MainAgent:
         self,
         model: Model,
         tool_registry: ToolRegistry,
-        context_builder: ContextBuilder,
+        context_strategy: ContextStrategy,
         max_steps: int = 10,
         observer: AgentObserver | None = None,
     ):
@@ -35,7 +58,7 @@ class MainAgent:
         self.model = model
         self.max_steps = max_steps
         self.tool_registry = tool_registry
-        self.context_builder = context_builder
+        self.context_strategy = context_strategy
         self.observer = observer if observer is not None else NullObserver()
 
     def run(
@@ -46,6 +69,8 @@ class MainAgent:
         output_config: StructuredOutputConfig | None = None,
     ) -> AgentRunResult:
         original_message_count = len(conversation.messages)
+        original_summary = conversation.summary
+        repair = _RepairState()
 
         self.observer.on_agent_started()
 
@@ -55,16 +80,25 @@ class MainAgent:
                 text=text,
                 files=files,
                 output_config=output_config,
+                repair=repair,
             )
         except Exception:
             del conversation.messages[original_message_count:]
+            conversation.summary = original_summary
             self.observer.on_agent_stopped(AgentRunStatus.FAILED)
             raise
+
+        result = replace(
+            result,
+            repair_attempts=repair.attempts,
+            repair_errors=list(repair.errors),
+        )
 
         if result.status == AgentRunStatus.COMPLETED:
             self.observer.on_agent_finished()
         else:
             del conversation.messages[original_message_count:]
+            conversation.summary = original_summary
             self.observer.on_agent_stopped(result.status)
 
         return result
@@ -75,9 +109,14 @@ class MainAgent:
         text: str | None = None,
         files: list[File] | None = None,
         output_config: StructuredOutputConfig | None = None,
+        *,
+        repair: _RepairState,
     ) -> AgentRunResult:
         tool_calls: list[str] = []
         tool_errors: list[str] = []
+        steps_usage: list[StepUsage] = []
+        context_usages: list[Usage] = []
+        repair_tail: list[Message] = []
 
         conversation.add_user_message(
             text=text,
@@ -87,25 +126,54 @@ class MainAgent:
         for step in range(self.max_steps):
             self.observer.on_step_started(step + 1)
 
-            if output_config is None:
-                context = self.context_builder.build(conversation)
-            else:
-                effective_instruction = self._build_effective_system_instruction(
-                    conversation,
-                    output_config,
+            instruction = (
+                self._build_effective_system_instruction(conversation, output_config)
+                if output_config is not None
+                else None
+            )
+
+            try:
+                built = self.context_strategy.build(
+                    conversation=conversation,
+                    system_instruction=instruction,
+                )
+            except ModelError as exc:
+                return self._build_result(
+                    response=None,
+                    step_count=step + 1,
+                    status=AgentRunStatus.FAILED,
+                    tool_calls=tool_calls,
+                    tool_errors=tool_errors,
+                    error=str(exc),
+                    error_code=AgentRunErrorCode.CONTEXT_ERROR,
+                    steps_usage=steps_usage,
+                    context_usages=context_usages,
                 )
 
-                context = self.context_builder.build(
-                    conversation=conversation, system_instruction=effective_instruction
-                )
+            if built.usage is not None:
+                context_usages.append(built.usage)
+
+            if built.summary is not None:
+                conversation.summary = built.summary
+
+            context = [*built.messages, *repair_tail]
+
+            started_at = perf_counter()
 
             try:
                 response = self.model.chat(
                     messages=context,
                     tools=self.tool_registry.get_all(),
+                    output_config=output_config,
                 )
             except ModelProviderError as exc:
-                return AgentRunResult(
+                elapsed = perf_counter() - started_at
+
+                steps_usage.append(
+                    StepUsage(step=step + 1, usage=Usage(latency_seconds=elapsed))
+                )
+
+                return self._build_result(
                     response=None,
                     step_count=step + 1,
                     status=AgentRunStatus.FAILED,
@@ -113,10 +181,23 @@ class MainAgent:
                     tool_errors=tool_errors,
                     error=str(exc),
                     error_code=AgentRunErrorCode.MODEL_ERROR,
+                    steps_usage=steps_usage,
+                    context_usages=context_usages,
                 )
 
+            elapsed = perf_counter() - started_at
+
+            provider_usage = response.usage or Usage()
+
+            steps_usage.append(
+                StepUsage(
+                    step=step + 1,
+                    usage=replace(provider_usage, latency_seconds=elapsed),
+                )
+            )
+
             if response.output_truncated:
-                return AgentRunResult(
+                return self._build_result(
                     response=response.content,
                     step_count=step + 1,
                     status=AgentRunStatus.FAILED,
@@ -127,41 +208,68 @@ class MainAgent:
                         f"(finish_reason={response.finish_reason})."
                     ),
                     error_code=AgentRunErrorCode.OUTPUT_TRUNCATED,
+                    steps_usage=steps_usage,
+                    context_usages=context_usages,
                 )
 
             if not response.tool_calls:
-                conversation.add_assistant_message(response.content)
-
                 structured_output = None
 
                 if output_config is not None:
                     try:
                         structured_output = StructuredOutputValidator.validate(
-                            content=response.content or "", schema=output_config.schema
+                            content=response.content or "",
+                            schema=output_config.schema,
                         )
                     except StructuredOutputError as exc:
-                        return AgentRunResult(
+                        error = str(exc)
+
+                        if repair.attempts < output_config.max_repair_attempts:
+                            repair.attempts += 1
+                            repair.errors.append(error)
+                            self.observer.on_repair_attempt(repair.attempts, error)
+
+                            repair_tail.append(
+                                AssistantMessage(
+                                    content=response.content or "(empty response)",
+                                    tool_calls=[],
+                                )
+                            )
+                            repair_tail.append(
+                                UserMessage(text=self._build_repair_prompt(error))
+                            )
+                            continue
+
+                        return self._build_result(
                             response=response.content,
                             step_count=step + 1,
                             status=AgentRunStatus.FAILED,
                             tool_calls=tool_calls,
                             tool_errors=tool_errors,
-                            error=str(exc),
-                            error_code=(AgentRunErrorCode.INVALID_STRUCTURED_OUTPUT),
+                            error=error,
+                            error_code=AgentRunErrorCode.INVALID_STRUCTURED_OUTPUT,
+                            steps_usage=steps_usage,
+                            context_usages=context_usages,
                         )
 
-                return AgentRunResult(
+                conversation.add_assistant_message(response.content)
+
+                return self._build_result(
                     response=response.content or "",
                     step_count=step + 1,
                     status=AgentRunStatus.COMPLETED,
                     tool_calls=tool_calls,
                     tool_errors=tool_errors,
                     structured_output=structured_output,
+                    steps_usage=steps_usage,
+                    context_usages=context_usages,
                 )
 
             conversation.add_assistant_message(
                 response.content, response.tool_calls, response.metadata
             )
+
+            repair_tail.clear()
 
             self._execute_tool_calls(
                 response.tool_calls,
@@ -170,12 +278,44 @@ class MainAgent:
                 tool_errors,
             )
 
-        return AgentRunResult(
+        return self._build_result(
             response=None,
             step_count=self.max_steps,
             status=AgentRunStatus.MAX_STEPS_REACHED,
             tool_calls=tool_calls,
             tool_errors=tool_errors,
+            steps_usage=steps_usage,
+            context_usages=context_usages,
+        )
+
+    def _build_result(
+        self,
+        *,
+        response: str | None,
+        step_count: int,
+        status: AgentRunStatus,
+        steps_usage: list[StepUsage],
+        context_usages: list[Usage],
+        tool_calls: list[str] | None = None,
+        tool_errors: list[str] | None = None,
+        structured_output: Any | None = None,
+        error: str | None = None,
+        error_code: AgentRunErrorCode | None = None,
+    ) -> AgentRunResult:
+        return AgentRunResult(
+            response=response,
+            step_count=step_count,
+            status=status,
+            tool_calls=tool_calls or [],
+            tool_errors=tool_errors or [],
+            structured_output=structured_output,
+            error=error,
+            error_code=error_code,
+            usage=Usage.aggregate(
+                [*(item.usage for item in steps_usage), *context_usages]
+            ),
+            steps_usage=steps_usage,
+            context_usage=Usage.aggregate(context_usages),
         )
 
     def _execute_tool_calls(
@@ -226,7 +366,7 @@ class MainAgent:
 
         structured_instruction = (
             f"{output_config.description}\n"
-            "When providing your final answer, return only plain, valid JSON."
+            "When providing your final answer, return only plain, valid JSON. "
             "Do not use Markdown code fences nor anything else.\n"
             "The returned JSON must conform to this schema:\n"
             "```json\n"
@@ -241,3 +381,17 @@ class MainAgent:
         instructions.append(structured_instruction)
 
         return "\n\n".join(instructions)
+
+    @staticmethod
+    def _build_repair_prompt(error: str) -> str:
+        if len(error) > _MAX_REPAIR_ERROR_CHARS:
+            error = error[:_MAX_REPAIR_ERROR_CHARS] + " ...[truncated]"
+
+        return (
+            "Your previous response was rejected because it does not satisfy the "
+            "required output format.\n"
+            f"Error: {error}\n"
+            "Reply again with only the corrected JSON: no explanations and no "
+            "Markdown code fences. It must conform to the schema given in the "
+            "instructions."
+        )

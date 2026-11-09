@@ -1,10 +1,11 @@
 import json
+from typing import Any
 
 from agent_core.domain.tool import Tool
 
 
 class ToolResultFormatter:
-    def format(self, tool: Tool, result) -> str:
+    def format(self, tool: Tool, result: Any) -> str:
         serialized_result = json.dumps(result, ensure_ascii=False, default=str)
 
         if len(serialized_result) > tool.max_output_chars:

@@ -7,10 +7,13 @@ A small, provider-agnostic Python library for building tool-using AI agents.
 - Provider-agnostic orchestration via `AgentApplication` and a `Model` protocol, with built-in Gemini and GlobAI clients.
 - Tool calling with JSON Schema argument validation.
 - Conversation history divided in system, user, assistant, and tool messages with a context builder that enforces message and token budgets without splitting tool-call groups.
-- Optional per-run JSON output, parsed and validated against a JSON Schema.
+- Optional per-run structured JSON output, parsed and validated against a JSON Schema, with automatic repair retries on invalid responses by default.
+- Optional native structured output enforcement for Gemini and GlobAI, with prompt based fallback.
 - Lifecycle observability through an `AgentObserver`; `NullObserver` by default and `LoggingObserver` for standard logging.
 - Experimental, sandboxed tools for files (read/write/exists), directory listing and JSON reading, with protection against paths escaping the workspace root.
 - File inputs mapped to provider specific formats.
+- Usage tracking with provider-reported token counting and locally measured latency.
+- Optional conversation persistence through a JSON file store or a store in memory.
 
 ## Installation
 
@@ -49,7 +52,7 @@ client = GeminiClient(
 app = AgentApplication(
     model=client,
     tool_registry=create_default_tool_registry(Workspace("lab")),
-    context_builder=ContextBuilder(),
+    context_strategy=ContextBuilder(),
     observer=LoggingObserver(),
 )
 
@@ -64,26 +67,121 @@ else:
 
 Reusing the same `Conversation` across calls keeps the history. A failed run does not modify it.
 
+### Persisting conversations
+
+`AgentApplication.run()` can load and save conversations through a `ConversationStore`. The library includes:
+
+- `InMemoryConversationStore`: stores conversations in memory for the lifetime of the process.
+- `JsonFileConversationStore`: stores conversations as JSON files and loads them in later runs.
+
+Pass both `conversation_id` and `store` to enable persistence:
+
+```python
+from agent_core import (
+    AgentApplication,
+    JsonFileConversationStore,
+)
+
+store = JsonFileConversationStore("./conversations")
+
+result = app.run(
+    text="List the files in my workspace.",
+    conversation_id="session-001",
+    store=store,
+)
+```
+
+And later, possibly after restarting the process:
+
+```python
+result = app.run(
+    text="Now summarize those files.",
+    conversation_id="session-001",
+    store=store,
+)
+```
+
+Old conversations retain their system prompt, even if they are edited through an `AgentApplication` instance with a different `AgentApplication.system_prompt`.
+
+### Persistence limitations
+
+- Only completed runs are saved. A failed or incomplete run does not update the conversation.
+- Files attached to messages are stored by path, not content. If a file is moved or deleted, later runs on that conversation may fail when the file is read.
+- Stores are not safe for concurrent runs on the same `conversation_id`. Last write wins.
+- If saving fails (for example, non-serializable provider metadata or a disk error), `run()` raises and the result is not returned.
+- Conversation IDs may only contain lowercase ASCII letters, digits, hyphens and underscores. Reserved names are not yet excluded.
+
 ### Structured output
+
+Request JSON output validated against a JSON Schema:
 
 ```python
 from agent_core import StructuredOutputConfig
 
-config = StructuredOutputConfig(
-    schema={
-        "type": "object",
-        "properties": {"summary": {"type": "string"}},
-        "required": ["summary"],
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "category": {"type": "string", "enum": ["billing", "technical", "other"]},
+        "priority": {"type": "integer", "minimum": 1, "maximum": 5},
     },
+    "required": ["category", "priority"],
+    "additionalProperties": False,
+}
+
+config = StructuredOutputConfig(
+    schema=SCHEMA,
+    max_repair_attempts=2,
 )
 
-result = app.run(text="Summarize the workspace.", output_config=config)
-print(result.structured_output)
+
+result = app.run(text="Classify this support request: (...)", output_config=config)
+
+if result.status == AgentRunStatus.COMPLETED:
+    print(result.structured_output)
+    print(result.repair_attempts)
+    print(result.repair_errors)
 ```
+
+When the model returns invalid JSON or JSON that violates the schema, the agent
+sends the validation error back to the model and requests a corrected response.
+
+- `max_repair_attempts` defaults to 2. Set it to 0 to disable automatic retries.
+- Each repair attempt consumes one agent step and contributes to usage tracking.
+- Repair exchanges are not stored in the conversation history. Only the final
+  valid response is persisted.
+- `repair_attempts` reports the number of retries performed.
+- `repair_errors` contains the validation errors that triggered those retries.
+
+Optionally let the provider enforce the schema. Native enforcement is
+optional through `ModelConfig.native_structured_output` (default: `False`):
+
+```python
+model = GeminiClient(
+    ModelConfig(
+        model_name="<model-name>",
+        native_structured_output=True,
+    ),
+    base_url="<GEMINI_BASE_URL>",
+    api_key="<GEMINI_API_KEY>",
+)
+```
+
+Supported implementations:
+
+- Gemini: `responseMimeType` and `responseSchema`.
+- GlobAI: OpenAI-compatible `response_format` with `json_schema`.
+
+Native enforcement is used only when no tools are sent. Otherwise the agent
+uses prompted instructions.
+
+Schema enforcement on the provider's side supports only a subset of JSON Schema.
+The local `StructuredOutputValidator` remains authoritative and always validates
+the final response. The repair loop also remains active when native enforcement
+is enabled.
 
 ### Custom tools
 
-Register a `Tool` (name, function, description, JSON Schema for parameters) in a `ToolRegistry`:
+Register a `Tool` (name, function, description, JSON Schema for parameters, and optionally `max_output_chars` (default 10,000) and `timeout_seconds` (default 30)) in a `ToolRegistry`:
 
 ```python
 from agent_core import Tool, ToolRegistry
@@ -99,13 +197,138 @@ registry.register(
             "properties": {"text": {"type": "string"}},
             "required": ["text"],
         },
+        max_output_chars=10_000,
+        timeout_seconds=5.0,
     )
 )
 ```
+When a tool call hits timeout, the agent stops waiting for the result but the execution itself does not stop running. For example, a timed out tool call that creates a file and does not fail otherwise, eventually creates the file.
 
 ## Run results
 
-`app.run(...)` returns an `AgentRunResult` with the final `response` sting (or `None`), a `step_count` integer, a `status` (`COMPLETED`, `MAX_STEPS_REACHED`, `FAILED`), the tools called, tool errors, a `structured_output` if configured (or `None`), an `error` string (or `None`) and an `error_code` (or `None`) on failure (`MODEL_ERROR`, `INVALID_STRUCTURED_OUTPUT`, `OUTPUT_TRUNCATED`).
+`app.run(...)` returns an `AgentRunResult` with:
+
+- `response`: final response string, or `None`.
+- `step_count`: number of agent steps consumed.
+- `status`: `COMPLETED`, `MAX_STEPS_REACHED`, or `FAILED`.
+- `tool_calls`: names of tools called.
+- `tool_errors`: errors encountered during tool execution.
+- `structured_output`: parsed and validated JSON, or `None`.
+- `repair_attempts`: number of structured-output repair retries performed.
+- `repair_errors`: validation errors that triggered repair retries.
+- `error` and `error_code`: failure details, when applicable.
+- `usage`: aggregate usage for the run.
+- `steps_usage`: usage breakdown for each model call.
+- `context_usage`: aggregate usage for context summarization calls.
+
+### Usage
+
+```python
+usage = result.usage
+
+print(f"Input tokens: {usage.input_tokens}")
+print(f"Output tokens: {usage.output_tokens}")
+print(f"Reasoning tokens: {usage.reasoning_tokens}")
+print(f"Total tokens: {usage.total_tokens}")
+print(f"Model-call latency: {usage.latency_seconds} s")
+
+for item in result.steps_usage:
+    print(
+        f"Step {item.step}: "
+        f"input={item.usage.input_tokens}, "
+        f"output={item.usage.output_tokens}, "
+        f"reasoning={item.usage.reasoning_tokens}, "
+        f"latency={item.usage.latency_seconds} s"
+    )
+```
+
+- Token counts are reported by the provider and are `None` when unavailable. `total_tokens` is `None` unless both input and output counts are known.
+- `output_tokens` includes reasoning tokens when the provider reports them; `reasoning_tokens` exposes that part separately.
+- Run-level totals sum the known values across steps. The context is resent on every step, so `input_tokens` is the total input processed over the run, not the size of the context.
+- `latency_seconds` covers model calls only, including retries and backoff. It excludes context construction and tool execution.
+- A run that returns with `FAILED` or `MAX_STEPS_REACHED` still reports the usage of the steps it completed.
+
+## Token counting
+
+Context strategies decide what to send to the model using a `TokenCounter`:
+
+```python
+class TokenCounter(Protocol):
+    def count_message(self, message: Message) -> int: ...
+```
+
+The default is `ApproximateTokenCounter` (4 characters per token). It needs no
+dependencies, is deterministic and is good enough to protect against runaway context.
+
+### Plug a real tokenizer
+
+Wrap any `str -> int` function with `TextTokenCounter`. Use the same counter in every
+component that budgets tokens.
+
+```python
+import tiktoken
+
+from agent_core import (
+    ContextBuilder,
+    ContextPolicy,
+    SummarizationPolicy,
+    SummarizingContextStrategy,
+    TextTokenCounter,
+)
+
+encoding = tiktoken.get_encoding("cl100k_base")
+
+counter = TextTokenCounter(
+    lambda text: len(encoding.encode(text, disallowed_special=())),
+    tokens_per_message=3,  # framing overhead, calibrate for each provider
+)
+
+strategy = ContextBuilder(
+    policy=ContextPolicy(max_tokens=8000),
+    token_counter=counter,
+)
+```
+
+With summarization, pass the counter to the inner window as well if you provide your own
+`inner`. The default inner reuses the counter you pass to the strategy.
+
+```python
+inner = ContextBuilder(policy=ContextPolicy(max_tokens=8000), token_counter=counter)
+
+strategy = SummarizingContextStrategy(
+    model=model,
+    policy=SummarizationPolicy(trigger_tokens=6000),  # below the window's max_tokens
+    inner=inner,
+    token_counter=counter,  # must be the same object/behavior as inner's counter
+)
+```
+
+Hugging Face `tokenizers` works the same way:
+
+```python
+from tokenizers import Tokenizer
+
+tokenizer = Tokenizer.from_pretrained("<model-id>")
+counter = TextTokenCounter(lambda text: len(tokenizer.encode(text).ids))
+```
+
+A tokenizer that matches the model behind each provider should be used.
+
+### Writing a custom `TokenCounter`
+
+Anything with `count_message(message) -> int` works. It must return a non-negative integer
+and be deterministic. If it calls a remote token counting API, raise `ModelProviderError`
+on expected failures so that the run then ends with `AgentRunErrorCode.CONTEXT_ERROR`
+instead of an unhandled exception. Such a counter is called many times per run,
+so you may want to cache it.
+
+### What counters do and do not see
+
+- Counters see messages only. Tool declarations and provider framing are not included,
+  so provider reported `Usage.input_tokens` is higher than the summed estimate. Leave
+  headroom in `max_tokens`.
+- Attached files cost 0 tokens unless you set `tokens_per_file`.
+- Repair loop retries are appended after the context is built and are not budgeted.
 
 ## Project layout
 
@@ -113,6 +336,6 @@ registry.register(
 src/agent_core/
 ├── agent/    # orchestration: application, context, conversation, tool registry, observers
 ├── domain/   # core types and protocols: messages, Model, Tool, results, errors
-├── infra/    # providers (gemini, globai), HTTP retry, workspace
+├── infra/    # providers, HTTP retry, workspace, conversation stores
 └── tools/
 ```

@@ -2,6 +2,10 @@ class ModelError(Exception):
     """Base class for expected model-provider operation failures."""
 
 
+class ContextSummarizationError(ModelError):
+    """The model did not produce a usable conversation summary."""
+
+
 class ModelProviderError(ModelError):
     """An expected operational failure while communicating with a model provider."""
 

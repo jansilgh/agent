@@ -1,9 +1,10 @@
 from agent_core.agent.agent_observer import AgentObserver
-from agent_core.agent.context import ContextBuilder
+from agent_core.agent.context_strategy import ContextStrategy
 from agent_core.agent.conversation import Conversation
+from agent_core.agent.conversation_store import ConversationStore
 from agent_core.agent.main_agent import MainAgent
 from agent_core.agent.tool_registry import ToolRegistry
-from agent_core.domain.agent_run_result import AgentRunResult
+from agent_core.domain.agent_run_result import AgentRunResult, AgentRunStatus
 from agent_core.domain.file import File
 from agent_core.domain.model import Model
 from agent_core.domain.structured_output_config import StructuredOutputConfig
@@ -16,7 +17,7 @@ class AgentApplication:
         self,
         model: Model,
         tool_registry: ToolRegistry,
-        context_builder: ContextBuilder,
+        context_strategy: ContextStrategy,
         max_steps: int = 10,
         observer: AgentObserver | None = None,
         system_prompt: str | None = None,
@@ -24,7 +25,7 @@ class AgentApplication:
         self.agent = MainAgent(
             model=model,
             tool_registry=tool_registry,
-            context_builder=context_builder,
+            context_strategy=context_strategy,
             max_steps=max_steps,
             observer=observer,
         )
@@ -36,15 +37,37 @@ class AgentApplication:
         files: list[File] | None = None,
         output_config: StructuredOutputConfig | None = None,
         conversation: Conversation | None = None,
+        conversation_id: str | None = None,
+        store: ConversationStore | None = None,
     ) -> AgentRunResult:
-        if conversation is None:
-            conversation = Conversation(
-                system_prompt=self.system_prompt,
-            )
 
-        return self.agent.run(
+        if (conversation_id is None) != (store is None):
+            raise ValueError("conversation_id and store must be provided together.")
+
+        if store is not None and conversation_id is not None:
+            if conversation is not None:
+                raise ValueError(
+                    "Pass either an explicit conversation or a conversation_id "
+                    "+ a store, not both."
+                )
+
+            conversation = store.load(conversation_id)
+
+        if conversation is None:
+            conversation = Conversation(system_prompt=self.system_prompt)
+
+        result = self.agent.run(
             conversation=conversation,
             text=text,
             files=files,
             output_config=output_config,
         )
+
+        if (
+            store is not None
+            and conversation_id is not None
+            and result.status == AgentRunStatus.COMPLETED
+        ):
+            store.save(conversation_id, conversation)
+
+        return result

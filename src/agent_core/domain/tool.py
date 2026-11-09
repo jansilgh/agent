@@ -1,3 +1,4 @@
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -11,3 +12,13 @@ class Tool:
     parameters_schema: dict[str, Any]
     dependencies: dict[str, Any] = field(default_factory=dict)
     max_output_chars: int = 10**4
+    timeout_seconds: float = 30.0
+
+    def __post_init__(self) -> None:
+        if (
+            isinstance(self.timeout_seconds, bool)
+            or not isinstance(self.timeout_seconds, (int, float))
+            or not math.isfinite(self.timeout_seconds)
+            or self.timeout_seconds <= 0
+        ):
+            raise ValueError("timeout_seconds must be positive.")

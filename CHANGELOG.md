@@ -6,6 +6,48 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-08
+
+### Added
+- Versioned JSON serialization and deserialization for conversations.
+- `ConversationStore` protocol.
+- `InMemoryConversationStore` for temporary conversation recall.
+- `JsonFileConversationStore` for longer term conversation persistence in JSON files.
+- Optional conversation loading and saving (after successful runs) through `AgentApplication.run()`.
+- Codes for tool validation, execution and timeout errors.
+- Per-tool timeout configuration.
+- Usage tracking with provider-reported input, output and reasoning token counts and model-call latency, exposed as `Usage` and `StepUsage`.
+- `ModelResponse.usage`, `AgentRunResult.usage` (aggregate) and `AgentRunResult.steps_usage` (per step).
+- Usage parsing for Gemini and GlobAI responses.
+- `ContextStrategy` protocol and `ContextResult`. `ContextBuilder` is the default windowing strategy.
+- `SummarizingContextStrategy` and `SummarizationPolicy` for rolling summary of older turns applied at user turn boundaries.
+- `ContextSummary` stored on `Conversation` and persisted by `to_dict()`/`from_dict()`.
+- `AgentRunResult.context_usage` for summarization calls; `AgentRunResult.usage` now includes them.
+- `AgentRunErrorCode.CONTEXT_ERROR` and `ContextSummarizationError`.
+- Structured output repair loop: on parse or schema validation failure the agent sends the validation error back to the model and retries up to `StructuredOutputConfig.max_repair_attempts` (default 2). Repair exchanges are not stored in the conversation.
+- `on_repair_attempt()` method to the `AgentObserver` protocol and implementations.
+- `AgentRunResult.repair_attempts` and `AgentRunResult.repair_errors`.
+- Optional native schema enforcement through `ModelConfig.native_structured_output`: Gemini `responseMimeType` + `responseSchema`, GlobAI `response_format` (`json_schema`). Used only when no tools are sent. Otherwise the prompted approach is used.
+- Add `TextTokenCounter` as an adapter for integrating external text tokenizers
+  with the `TokenCounter` protocol.
+- Export `Message` types, `ToolCall`, `ToolResult` and `ToolErrorCode` from `agent_core`.
+
+### Changed
+- `ContextBuilder.build()` returns `ContextResult` instead of `list[Message]`.
+- `AgentApplication` and `MainAgent` take `context_strategy` instead of `context_builder`.
+- Conversation serialization format is now version 2. Version 1 data is still readable.
+- `Model.chat()` accepts an optional `output_config`. Custom `Model` implementations must accept it.
+- `AgentObserver` has a new `on_repair_attempt` method. Custom observers must implement it.
+- Invalid structured output is now retried by default. Use `max_repair_attempts=0` for the previous behavior, ie not retrying by default.
+- Schema validation errors include the JSON path of the failure.
+- `StructuredOutputConfig.name` is validated (1-64 chars: letters, digits, `-`, `_`).
+
+### Fixed
+- A tool that terminated its worker thread without returning, eg by raising `SystemExit`, no longer blocks the agent. It is reported as an execution error.
+- `ContextBuilder` now raises when the mandatory messages plus the newest context unit exceed the budget, instead of sending a context without conversation content.
+- Provider token counts that are booleans are no longer accepted as counts.
+- `SummarizingContextStrategy` no longer fails on custom summarizer prompts that contain literal braces.
+
 ## [0.3.0] - 2026-10-27
 
 ### Added

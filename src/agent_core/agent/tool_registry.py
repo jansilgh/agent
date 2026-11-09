@@ -1,9 +1,13 @@
-from jsonschema import validate
+from queue import Empty, Queue
+from threading import Thread
+from typing import Any
+
+from jsonschema import SchemaError, ValidationError, validate
 
 from agent_core.agent.tool_result_formatter import ToolResultFormatter
 from agent_core.domain.tool import Tool
 from agent_core.domain.tool_call import ToolCall
-from agent_core.domain.tool_result import ToolResult
+from agent_core.domain.tool_result import ToolErrorCode, ToolResult
 
 
 class ToolRegistry:
@@ -31,22 +35,94 @@ class ToolRegistry:
 
         if tool is None:
             return ToolResult(
-                successful=False, content="", error=f"Unknown tool: {name}"
+                successful=False,
+                content=f"Unknown tool: {name}",
+                error=f"Unknown tool: {name}",
+                error_code=ToolErrorCode.VALIDATION_ERROR,
             )
 
         try:
             validate(instance=arguments, schema=tool.parameters_schema)
 
-            if set(tool.dependencies) & set(arguments):
-                raise ValueError("Tool arguments conflict with tool dependencies.")
+            conflicting_keys = set(arguments) & set(tool.dependencies)
+            if conflicting_keys:
+                raise ValueError(
+                    "Arguments conflict with injected dependencies: "
+                    f"{sorted(conflicting_keys)}"
+                )
 
-            result = tool.function(**tool.dependencies, **arguments)
-
-            formatted_result = self.result_formatter.format(tool, result)
-
-            return ToolResult(successful=True, content=formatted_result)
-
-        except Exception as e:
+        except (ValidationError, SchemaError, ValueError) as exc:
+            error = f"{type(exc).__name__}: {exc}"
             return ToolResult(
-                successful=False, content="", error=f"{type(e).__name__}: {e}"
+                successful=False,
+                content=error,
+                error=error,
+                error_code=ToolErrorCode.VALIDATION_ERROR,
             )
+
+        result_queue: Queue[tuple[bool, Any]] = Queue(maxsize=1)
+
+        def invoke_tool() -> None:
+            try:
+                result = tool.function(
+                    **tool.dependencies,
+                    **arguments,
+                )
+                result_queue.put((True, result))
+            except Exception as exc:
+                result_queue.put((False, exc))
+
+        worker = Thread(
+            target=invoke_tool,
+            name=f"tool-{name}",
+            daemon=True,
+        )
+        worker.start()
+        worker.join(timeout=tool.timeout_seconds)
+
+        if worker.is_alive():
+            error = (
+                f"Tool '{name}' exceeded its timeout of {tool.timeout_seconds} seconds."
+            )
+            return ToolResult(
+                successful=False,
+                content=error,
+                error=error,
+                error_code=ToolErrorCode.TIMEOUT,
+            )
+
+        try:
+            succeeded, result = result_queue.get_nowait()
+        except Empty:
+            error = f"Tool '{name}' terminated without returning a result."
+            return ToolResult(
+                successful=False,
+                content=error,
+                error=error,
+                error_code=ToolErrorCode.EXECUTION_ERROR,
+            )
+
+        if not succeeded:
+            error = f"{type(result).__name__}: {result}"
+            return ToolResult(
+                successful=False,
+                content=error,
+                error=error,
+                error_code=ToolErrorCode.EXECUTION_ERROR,
+            )
+
+        try:
+            content = self.result_formatter.format(tool=tool, result=result)
+        except Exception as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            return ToolResult(
+                successful=False,
+                content=error,
+                error=error,
+                error_code=ToolErrorCode.EXECUTION_ERROR,
+            )
+
+        return ToolResult(
+            successful=True,
+            content=content,
+        )

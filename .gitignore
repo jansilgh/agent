@@ -1,12 +1,11 @@
-
 __pycache__/
 *.py[cod]
 
 .idea/
 
 .venv/
-.venv-*/
-venv/
+
+scripts/
 
 tests/
 pytest.ini
@@ -15,10 +14,9 @@ lab/
 
 .env
 
-exp.py
-exp.md
-
 docs/
+
+logs/
 
 examples/
 

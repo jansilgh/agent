@@ -1,5 +1,6 @@
 from agent_core.agent.approximate_token_counter import ApproximateTokenCounter
 from agent_core.agent.context_policy import ContextPolicy
+from agent_core.agent.context_strategy import ContextResult
 from agent_core.agent.context_unit import ContextUnit
 from agent_core.agent.conversation import Conversation
 from agent_core.agent.token_counter import TokenCounter
@@ -24,7 +25,7 @@ class ContextBuilder:
         self,
         conversation: Conversation,
         system_instruction: str | None = None,
-    ) -> list[Message]:
+    ) -> ContextResult:
 
         messages = conversation.get_messages()
 
@@ -57,7 +58,9 @@ class ContextBuilder:
 
         selected_units = self._select_units(units)
 
-        return [message for unit in selected_units for message in unit.messages]
+        return ContextResult(
+            messages=[message for unit in selected_units for message in unit.messages]
+        )
 
     def _group_messages(self, messages: list[Message]) -> list[ContextUnit]:
 
@@ -116,12 +119,26 @@ class ContextBuilder:
         if self.policy.max_tokens is not None and token_count > self.policy.max_tokens:
             raise ValueError("Mandatory messages exceed the configured token budget.")
 
-        if optional_units and self.policy.max_tokens is not None:
+        if optional_units:
             newest_unit = optional_units[-1][1]
 
-            if self._count_tokens_in_unit(newest_unit) > self.policy.max_tokens:
+            if (
+                self.policy.max_tokens is not None
+                and token_count + self._count_tokens_in_unit(newest_unit)
+                > self.policy.max_tokens
+            ):
                 raise ValueError(
-                    "Newest context unit exceeds the configured token budget."
+                    "Mandatory messages plus the newest context unit exceed "
+                    "the configured token budget."
+                )
+
+            if (
+                self.policy.max_messages is not None
+                and message_count + len(newest_unit.messages) > self.policy.max_messages
+            ):
+                raise ValueError(
+                    "Mandatory messages plus the newest context unit exceed "
+                    "the configured message budget."
                 )
 
         for original_index, unit in reversed(optional_units):
