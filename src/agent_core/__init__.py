@@ -27,6 +27,7 @@ from agent_core.domain.agent_run_result import (
     AgentRunStatus,
 )
 from agent_core.domain.context_summary import ContextSummary
+from agent_core.domain.document import Document
 from agent_core.domain.file import File
 from agent_core.domain.message import (
     AssistantMessage,
@@ -44,6 +45,7 @@ from agent_core.domain.model_error import (
     ModelProviderResponseError,
 )
 from agent_core.domain.model_response import ModelResponse
+from agent_core.domain.retriever import Retriever
 from agent_core.domain.structured_output_config import StructuredOutputConfig
 from agent_core.domain.tool import Tool
 from agent_core.domain.tool_call import ToolCall
@@ -53,7 +55,9 @@ from agent_core.infra.conversation_store import (
     InMemoryConversationStore,
     JsonFileConversationStore,
 )
+from agent_core.infra.retrieval import BM25Retriever
 from agent_core.infra.workspace import Workspace
+from agent_core.tools.retrieval import create_retrieval_tool
 
 if TYPE_CHECKING:
     from agent_core.infra.gemini.client import GeminiClient
@@ -124,4 +128,8 @@ __all__ = [
     "ToolMessage",
     "ToolResult",
     "UserMessage",
+    "BM25Retriever",
+    "Document",
+    "Retriever",
+    "create_retrieval_tool",
 ]

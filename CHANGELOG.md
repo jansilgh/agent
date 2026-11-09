@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- `Document` type and `Retriever` protocol (`retrieve(query, k) -> list[Document]`).
+- `BM25Retriever`: in-memory keyword retriever employing BM25 as an experimental implementation.
+- `create_retrieval_tool(retriever)` factory that exposes any `Retriever` as a tool with bounded, JSON-safe output.
+
+
 ## [0.4.0] - 2026-11-08
 
 ### Added
@@ -48,6 +54,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Provider token counts that are booleans are no longer accepted as counts.
 - `SummarizingContextStrategy` no longer fails on custom summarizer prompts that contain literal braces.
 
+
 ## [0.3.0] - 2026-10-27
 
 ### Added
@@ -64,6 +71,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Removed
 - Remove the experimental calculator and HTTP GET tools from the current package.
 
+
 ## [0.2.0] - 2026-10-22
 
 ### Changed
@@ -71,6 +79,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Increase the default model output-token budget to 8192.
 - Preserve original context-unit ordering without equality-based index lookups.
 - Add configurable retries with exponential backoff, jitter, and Retry-After support to provider HTTP requests.
+
 
 ## [0.1.0] - 2026-10-21
 

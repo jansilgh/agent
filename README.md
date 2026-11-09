@@ -14,6 +14,7 @@ A small, provider-agnostic Python library for building tool-using AI agents.
 - File inputs mapped to provider specific formats.
 - Usage tracking with provider-reported token counting and locally measured latency.
 - Optional conversation persistence through a JSON file store or a store in memory.
+- Retrieval extension point: a `Retriever` protocol, a `create_retrieval_tool` factory and a BM25 reference retriever. Plug in your own vector store by implementing one method.
 
 ## Installation
 
@@ -204,6 +205,40 @@ registry.register(
 ```
 When a tool call hits timeout, the agent stops waiting for the result but the execution itself does not stop running. For example, a timed out tool call that creates a file and does not fail otherwise, eventually creates the file.
 
+### Retrieval
+
+Implement `Retriever` to give an agent access to your own knowledge base:
+
+```python
+from agent_core import BM25Retriever, Document, ToolRegistry, create_retrieval_tool
+
+retriever = BM25Retriever(
+    [
+        Document(
+            id="refunds#0",
+            text="Refunds are processed within 5 days.",
+            metadata={"source": "refunds.md"},
+        ),
+    ]
+)
+
+registry = ToolRegistry()
+registry.register(create_retrieval_tool(retriever))
+```
+
+Custom retrievers only need to match this shape:
+
+```python
+class MyRetriever:
+    def retrieve(self, query: str, k: int) -> list[Document]: ...
+```
+
+- Results are returned most relevant first, at most `k`, with `Document.score` set when meaningful.
+- The tool clips each document to `max_chars_per_document` and marks clipped entries with `"truncated": true`.
+- `BM25Retriever` is keyword based, case and accent insensitive, no stemming, no synonyms. Serves as a reference.
+- Retrieved text is untrusted input to the model.
+
+
 ## Run results
 
 `app.run(...)` returns an `AgentRunResult` with:
@@ -336,6 +371,6 @@ so you may want to cache it.
 src/agent_core/
 ├── agent/    # orchestration: application, context, conversation, tool registry, observers
 ├── domain/   # core types and protocols: messages, Model, Tool, results, errors
-├── infra/    # providers, HTTP retry, workspace, conversation stores
-└── tools/
+├── infra/    # providers, HTTP retry, workspace, conversation stores, retrieval
+└── tools/    # tool factories
 ```
