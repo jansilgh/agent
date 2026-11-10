@@ -10,6 +10,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Document` type and `Retriever` protocol (`retrieve(query, k) -> list[Document]`).
 - `BM25Retriever`: in-memory keyword retriever employing BM25 as an experimental implementation.
 - `create_retrieval_tool(retriever)` factory that exposes any `Retriever` as a tool with bounded, JSON-safe output.
+- `Tool.requires_approval` flag and the `ApprovalHandler` protocol, with `ApprovalRequest` and `ApprovalDecision`, to gate tools.
+- `DenyAllHandler`, the default, and `AutoApproveHandler`.
+- `approval_handler` parameter on `AgentApplication` and `MainAgent`.
+- `ToolErrorCode.DENIED`.
+- `ToolRegistry.validate_tool_call()` to validate a call without executing it.
+
+### Changed
+- Tools with `requires_approval=True` are denied unless an `ApprovalHandler` approves them. Existing tools are unaffected since the flag defaults to `False`.
 
 
 ## [0.4.0] - 2026-11-08

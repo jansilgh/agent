@@ -15,6 +15,7 @@ A small, provider-agnostic Python library for building tool-using AI agents.
 - Usage tracking with provider-reported token counting and locally measured latency.
 - Optional conversation persistence through a JSON file store or a store in memory.
 - Retrieval extension point: a `Retriever` protocol, a `create_retrieval_tool` factory and a BM25 reference retriever. Plug in your own vector store by implementing one method.
+- Human in the loop approval: tools marked `requires_approval=True` run only after an `ApprovalHandler` approves the call. Denied by default.
 
 ## Installation
 
@@ -204,6 +205,45 @@ registry.register(
 )
 ```
 When a tool call hits timeout, the agent stops waiting for the result but the execution itself does not stop running. For example, a timed out tool call that creates a file and does not fail otherwise, eventually creates the file.
+
+### Approval hook
+
+Mark tools and provide an `ApprovalHandler`:
+
+```python
+from agent_core import ApprovalDecision, ApprovalRequest, Tool
+
+
+class ConsoleApproval:
+    def request_approval(self, request: ApprovalRequest) -> ApprovalDecision:
+        answer = input(f"Allow {request.tool_name}({request.arguments})? [y/N] ")
+        if answer.strip().lower() == "y":
+            return ApprovalDecision.approve()
+        return ApprovalDecision.deny("The user rejected the call.")
+
+
+registry.register(Tool(..., requires_approval=True))
+
+app = AgentApplication(
+    model=model,
+    tool_registry=registry,
+    context_strategy=ContextBuilder(),
+    approval_handler=ConsoleApproval(),
+)
+```
+
+- Without an `approval_handler`, `DenyAllHandler` is used and gated tools never run.
+  `AutoApproveHandler` approves everything.
+- Arguments are validated before approval is requested.
+- A denial is reported to the model as a tool error and the run continues.
+  It appears in `AgentRunResult.tool_errors`.
+- The handler blocks the run while waiting and is not subject to the tool
+  timeout.
+- If the handler raises, the run is aborted like any other unexpected error and
+  the conversation is rolled back. Calls approved earlier in the same step have
+  already run.
+- Arguments are passed to the handler as a copy.
+- Reasons returned by the handler are sent to the model. Do not put secrets in them.
 
 ### Retrieval
 

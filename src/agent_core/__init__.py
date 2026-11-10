@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from agent_core.agent.agent_observer import AgentObserver
 from agent_core.agent.application import AgentApplication
+from agent_core.agent.approval_handlers import AutoApproveHandler, DenyAllHandler
 from agent_core.agent.approximate_token_counter import ApproximateTokenCounter
 from agent_core.agent.context import ContextBuilder
 from agent_core.agent.context_policy import ContextPolicy
@@ -25,6 +26,11 @@ from agent_core.domain.agent_run_result import (
     AgentRunErrorCode,
     AgentRunResult,
     AgentRunStatus,
+)
+from agent_core.domain.approval import (
+    ApprovalDecision,
+    ApprovalHandler,
+    ApprovalRequest,
 )
 from agent_core.domain.context_summary import ContextSummary
 from agent_core.domain.document import Document
@@ -88,6 +94,11 @@ __all__ = [
     "AgentRunResult",
     "AgentRunStatus",
     "ApproximateTokenCounter",
+    "ApprovalDecision",
+    "ApprovalHandler",
+    "ApprovalRequest",
+    "AutoApproveHandler",
+    "DenyAllHandler",
     "ContextBuilder",
     "ContextPolicy",
     "Conversation",

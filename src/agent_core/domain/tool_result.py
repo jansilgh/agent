@@ -6,6 +6,7 @@ class ToolErrorCode(StrEnum):
     VALIDATION_ERROR = "validation_error"
     EXECUTION_ERROR = "execution_error"
     TIMEOUT = "timeout"
+    DENIED = "denied"
 
 
 @dataclass

@@ -1,9 +1,11 @@
+import copy
 import json
 from dataclasses import dataclass, field, replace
 from time import perf_counter
 from typing import Any
 
 from agent_core.agent.agent_observer import AgentObserver
+from agent_core.agent.approval_handlers import DenyAllHandler
 from agent_core.agent.context_strategy import ContextStrategy
 from agent_core.agent.conversation import Conversation
 from agent_core.agent.null_observer import NullObserver
@@ -16,6 +18,11 @@ from agent_core.domain.agent_run_result import (
     AgentRunErrorCode,
     AgentRunResult,
     AgentRunStatus,
+)
+from agent_core.domain.approval import (
+    ApprovalDecision,
+    ApprovalHandler,
+    ApprovalRequest,
 )
 from agent_core.domain.file import File
 from agent_core.domain.message import (
@@ -31,6 +38,8 @@ from agent_core.domain.model_error import (
     ModelProviderError,
 )
 from agent_core.domain.structured_output_config import StructuredOutputConfig
+from agent_core.domain.tool import Tool
+from agent_core.domain.tool_result import ToolErrorCode, ToolResult
 from agent_core.domain.usage import StepUsage, Usage
 
 _MAX_REPAIR_ERROR_CHARS = 1000
@@ -52,14 +61,19 @@ class MainAgent:
         context_strategy: ContextStrategy,
         max_steps: int = 10,
         observer: AgentObserver | None = None,
+        approval_handler: ApprovalHandler | None = None,
     ):
         if max_steps <= 0:
             raise ValueError("max_steps must be positive.")
+
         self.model = model
         self.max_steps = max_steps
         self.tool_registry = tool_registry
         self.context_strategy = context_strategy
         self.observer = observer if observer is not None else NullObserver()
+        self.approval_handler = (
+            approval_handler if approval_handler is not None else DenyAllHandler()
+        )
 
     def run(
         self,
@@ -328,7 +342,7 @@ class MainAgent:
         for tool_call in tool_calls:
             self.observer.on_tool_started(tool_call)
 
-            result = self.tool_registry.execute_tool_call(tool_call)
+            result = self._run_tool_call(tool_call)
 
             self.observer.on_tool_finished(tool_call, result)
 
@@ -346,6 +360,55 @@ class MainAgent:
                 tool_name=tool_call.name,
                 content=tool_content,
             )
+
+    def _run_tool_call(self, tool_call: ToolCall) -> ToolResult:
+        tool = self.tool_registry.get(tool_call.name)
+
+        if tool is not None and tool.requires_approval:
+            invalid = self.tool_registry.validate_tool_call(tool_call)
+
+            if invalid is not None:
+                return invalid
+
+            denied = self._request_approval(tool_call, tool)
+
+            if denied is not None:
+                return denied
+
+        return self.tool_registry.execute_tool_call(tool_call)
+
+    def _request_approval(
+        self,
+        tool_call: ToolCall,
+        tool: Tool,
+    ) -> ToolResult | None:
+        """Return None when approved, or a failed ToolResult when denied."""
+        request = ApprovalRequest(
+            tool_call_id=tool_call.id,
+            tool_name=tool_call.name,
+            arguments=copy.deepcopy(tool_call.arguments),
+            description=tool.description,
+        )
+
+        decision = self.approval_handler.request_approval(request)
+
+        if not isinstance(decision, ApprovalDecision):
+            raise TypeError("ApprovalHandler must return an ApprovalDecision.")
+
+        if decision.approved:
+            return None
+
+        error = (
+            f"Tool call '{tool_call.name}' was denied: "
+            f"{decision.reason or 'no reason given'}"
+        )
+
+        return ToolResult(
+            successful=False,
+            content=error,
+            error=error,
+            error_code=ToolErrorCode.DENIED,
+        )
 
     def _build_effective_system_instruction(
         self,
