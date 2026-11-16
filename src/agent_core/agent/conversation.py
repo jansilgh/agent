@@ -15,8 +15,8 @@ from agent_core.domain.tool_call import ToolCall
 
 
 class Conversation:
-    SERIALIZATION_VERSION = 2
-    SUPPORTED_VERSIONS = frozenset({1, 2})
+    SERIALIZATION_VERSION = 3
+    SUPPORTED_VERSIONS = frozenset({1, 2, 3})
 
     def __init__(
         self,
@@ -138,7 +138,9 @@ class Conversation:
             return {
                 "role": "user",
                 "text": message.text,
-                "files": [{"path": str(file.path)} for file in (message.files or [])],
+                "files": [
+                    Conversation._serialize_file(file) for file in (message.files or [])
+                ],
             }
 
         if isinstance(message, AssistantMessage):
@@ -183,7 +185,7 @@ class Conversation:
             return UserMessage(
                 text=data.get("text"),
                 files=[
-                    File(path=Path(file_data["path"]))
+                    Conversation._deserialize_file(file_data)
                     for file_data in data.get("files", [])
                 ],
             )
@@ -210,6 +212,44 @@ class Conversation:
             )
 
         raise ValueError(f"Unknown message role: {role!r}")
+
+    @staticmethod
+    def _serialize_file(file: File) -> dict[str, Any]:
+        if file.data is not None:
+            return {
+                "name": file.name,
+                "mime_type": file.mime_type,
+                "data_base64": base64.b64encode(file.data).decode("ascii"),
+            }
+
+        return {"path": str(file.path)}
+
+    @staticmethod
+    def _deserialize_file(data: Any) -> File:
+        if not isinstance(data, dict):
+            raise TypeError("Serialized file must be a dictionary.")
+
+        has_path = "path" in data
+        has_data = "data_base64" in data
+
+        if has_path == has_data:
+            raise ValueError(
+                "File entry must contain exactly one of 'path' or 'data_base64'."
+            )
+
+        if has_path:
+            return File(path=Path(data["path"]))
+
+        encoded = data["data_base64"]
+
+        if not isinstance(encoded, str):
+            raise TypeError("data_base64 must be a string.")
+
+        return File(
+            data=base64.b64decode(encoded, validate=True),
+            name=data["name"],
+            mime_type=data["mime_type"],
+        )
 
     @staticmethod
     def _deserialize_summary(data: Any, message_count: int) -> ContextSummary:
