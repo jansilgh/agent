@@ -30,17 +30,26 @@ class ToolRegistry:
     def execute_tool_call(self, tool_call: ToolCall) -> ToolResult:
         return self.execute(tool_call.name, tool_call.arguments)
 
-    def execute(self, name: str, arguments: dict) -> ToolResult:
-        tool = self.get(name)
+    def validate_tool_call(self, tool_call: ToolCall) -> ToolResult | None:
+        """Return a failed ToolResult if the call is invalid, else None."""
+        tool = self.get(tool_call.name)
 
         if tool is None:
-            return ToolResult(
-                successful=False,
-                content=f"Unknown tool: {name}",
-                error=f"Unknown tool: {name}",
-                error_code=ToolErrorCode.VALIDATION_ERROR,
-            )
+            return self._unknown_tool_result(tool_call.name)
 
+        return self._validate_arguments(tool, tool_call.arguments)
+
+    @staticmethod
+    def _unknown_tool_result(name: str) -> ToolResult:
+        return ToolResult(
+            successful=False,
+            content=f"Unknown tool: {name}",
+            error=f"Unknown tool: {name}",
+            error_code=ToolErrorCode.VALIDATION_ERROR,
+        )
+
+    @staticmethod
+    def _validate_arguments(tool: Tool, arguments: dict) -> ToolResult | None:
         try:
             validate(instance=arguments, schema=tool.parameters_schema)
 
@@ -59,6 +68,19 @@ class ToolRegistry:
                 error=error,
                 error_code=ToolErrorCode.VALIDATION_ERROR,
             )
+
+        return None
+
+    def execute(self, name: str, arguments: dict) -> ToolResult:
+        tool = self.get(name)
+
+        if tool is None:
+            return self._unknown_tool_result(name)
+
+        failure = self._validate_arguments(tool, arguments)
+
+        if failure is not None:
+            return failure
 
         result_queue: Queue[tuple[bool, Any]] = Queue(maxsize=1)
 

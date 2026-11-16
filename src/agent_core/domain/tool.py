@@ -13,6 +13,7 @@ class Tool:
     dependencies: dict[str, Any] = field(default_factory=dict)
     max_output_chars: int = 10**4
     timeout_seconds: float = 30.0
+    requires_approval: bool = False
 
     def __post_init__(self) -> None:
         if (
@@ -22,3 +23,6 @@ class Tool:
             or self.timeout_seconds <= 0
         ):
             raise ValueError("timeout_seconds must be positive.")
+
+        if not isinstance(self.requires_approval, bool):
+            raise ValueError("requires_approval must be a bool.")

@@ -5,6 +5,7 @@ from agent_core.agent.conversation_store import ConversationStore
 from agent_core.agent.main_agent import MainAgent
 from agent_core.agent.tool_registry import ToolRegistry
 from agent_core.domain.agent_run_result import AgentRunResult, AgentRunStatus
+from agent_core.domain.approval import ApprovalHandler
 from agent_core.domain.file import File
 from agent_core.domain.model import Model
 from agent_core.domain.structured_output_config import StructuredOutputConfig
@@ -21,6 +22,7 @@ class AgentApplication:
         max_steps: int = 10,
         observer: AgentObserver | None = None,
         system_prompt: str | None = None,
+        approval_handler: ApprovalHandler | None = None,
     ):
         self.agent = MainAgent(
             model=model,
@@ -28,6 +30,7 @@ class AgentApplication:
             context_strategy=context_strategy,
             max_steps=max_steps,
             observer=observer,
+            approval_handler=approval_handler,
         )
         self.system_prompt = system_prompt
 

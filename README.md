@@ -1,6 +1,6 @@
 # agent-core
 
-A small, provider-agnostic Python library for building tool-using AI agents.
+A small Python library for building tool-using AI agents.
 
 ## Features
 
@@ -14,6 +14,8 @@ A small, provider-agnostic Python library for building tool-using AI agents.
 - File inputs mapped to provider specific formats.
 - Usage tracking with provider-reported token counting and locally measured latency.
 - Optional conversation persistence through a JSON file store or a store in memory.
+- Retrieval extension point: a `Retriever` protocol, a `create_retrieval_tool` factory and a BM25 reference retriever. Plug in your own vector store by implementing one method.
+- Human in the loop approval: tools marked `requires_approval=True` run only after an `ApprovalHandler` approves the call. Denied by default.
 
 ## Installation
 
@@ -67,6 +69,36 @@ else:
 
 Reusing the same `Conversation` across calls keeps the history. A failed run does not modify it.
 
+### File inputs
+
+Attach files from a path or from bytes. Provide exactly one of `path` or `data`:
+
+```python
+from pathlib import Path
+
+from agent_core import File
+
+from_path = File(path=Path("report.pdf"))
+
+from_bytes = File(
+    data=downloaded_bytes,
+    name="report.pdf",
+    mime_type="application/pdf",
+)
+
+result = app.run(text="Summarize this document.", files=[from_bytes])
+```
+
+- `File` is immutable and validated on construction. A path backed file whose
+  extension has no known MIME type is rejected.
+- For path backed files, `name` and `mime_type` come from the path and cannot
+  be overridden.
+- `data` must be non-empty `bytes`.
+- `name` is a label only. It is sent to providers that need a filename and is
+  shown to the summarizer, but it is never used as a path. The summarizer only
+  receives names, never contents.
+- The library does not enforce size limits. Provider request limits apply.
+
 ### Persisting conversations
 
 `AgentApplication.run()` can load and save conversations through a `ConversationStore`. The library includes:
@@ -106,10 +138,12 @@ Old conversations retain their system prompt, even if they are edited through an
 ### Persistence limitations
 
 - Only completed runs are saved. A failed or incomplete run does not update the conversation.
-- Files attached to messages are stored by path, not content. If a file is moved or deleted, later runs on that conversation may fail when the file is read.
+- Files attached to messages are stored by path or bytes content. If a path backed file is moved or deleted, later runs on that conversation may fail when reading the file.
 - Stores are not safe for concurrent runs on the same `conversation_id`. Last write wins.
 - If saving fails (for example, non-serializable provider metadata or a disk error), `run()` raises and the result is not returned.
 - Conversation IDs may only contain lowercase ASCII letters, digits, hyphens and underscores. Reserved names are not yet excluded.
+- Stores grow with attachments. Bytes are base64 encoded inside the conversation JSON, and the whole conversation is rewritten on every save. `InMemoryConversationStore` also keeps a serialized copy alongside the live `Conversation`.
+- Stored data is not encrypted. Attachment bytes are written in clear text to the JSON files, or kept in process memory.
 
 ### Structured output
 
@@ -203,6 +237,79 @@ registry.register(
 )
 ```
 When a tool call hits timeout, the agent stops waiting for the result but the execution itself does not stop running. For example, a timed out tool call that creates a file and does not fail otherwise, eventually creates the file.
+
+### Approval hook
+
+Mark tools and provide an `ApprovalHandler`:
+
+```python
+from agent_core import ApprovalDecision, ApprovalRequest, Tool
+
+
+class ConsoleApproval:
+    def request_approval(self, request: ApprovalRequest) -> ApprovalDecision:
+        answer = input(f"Allow {request.tool_name}({request.arguments})? [y/N] ")
+        if answer.strip().lower() == "y":
+            return ApprovalDecision.approve()
+        return ApprovalDecision.deny("The user rejected the call.")
+
+
+registry.register(Tool(..., requires_approval=True))
+
+app = AgentApplication(
+    model=model,
+    tool_registry=registry,
+    context_strategy=ContextBuilder(),
+    approval_handler=ConsoleApproval(),
+)
+```
+
+- Without an `approval_handler`, `DenyAllHandler` is used and gated tools never run.
+  `AutoApproveHandler` approves everything.
+- Arguments are validated before approval is requested.
+- A denial is reported to the model as a tool error and the run continues.
+  It appears in `AgentRunResult.tool_errors`.
+- The handler blocks the run while waiting and is not subject to the tool
+  timeout.
+- If the handler raises, the run is aborted like any other unexpected error and
+  the conversation is rolled back. Calls approved earlier in the same step have
+  already run.
+- Arguments are passed to the handler as a copy.
+- Reasons returned by the handler are sent to the model. Do not put secrets in them.
+
+### Retrieval
+
+Implement `Retriever` to give an agent access to your own knowledge base:
+
+```python
+from agent_core import BM25Retriever, Document, ToolRegistry, create_retrieval_tool
+
+retriever = BM25Retriever(
+    [
+        Document(
+            id="refunds#0",
+            text="Refunds are processed within 5 days.",
+            metadata={"source": "refunds.md"},
+        ),
+    ]
+)
+
+registry = ToolRegistry()
+registry.register(create_retrieval_tool(retriever))
+```
+
+Custom retrievers only need to match this shape:
+
+```python
+class MyRetriever:
+    def retrieve(self, query: str, k: int) -> list[Document]: ...
+```
+
+- Results are returned most relevant first, at most `k`, with `Document.score` set when meaningful.
+- The tool clips each document to `max_chars_per_document` and marks clipped entries with `"truncated": true`.
+- `BM25Retriever` is keyword based, case and accent insensitive, no stemming, no synonyms. Serves as a reference.
+- Retrieved text is untrusted input to the model.
+
 
 ## Run results
 
@@ -336,6 +443,6 @@ so you may want to cache it.
 src/agent_core/
 ├── agent/    # orchestration: application, context, conversation, tool registry, observers
 ├── domain/   # core types and protocols: messages, Model, Tool, results, errors
-├── infra/    # providers, HTTP retry, workspace, conversation stores
-└── tools/
+├── infra/    # providers, HTTP retry, workspace, conversation stores, retrieval
+└── tools/    # tool factories
 ```
