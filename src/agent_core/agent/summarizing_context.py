@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from dataclasses import replace
 from time import perf_counter
 
@@ -9,6 +10,11 @@ from agent_core.agent.context_strategy import ContextResult, ContextStrategy
 from agent_core.agent.conversation import Conversation
 from agent_core.agent.summarization_policy import SummarizationPolicy
 from agent_core.agent.token_counter import TokenCounter
+from agent_core.domain.content_part import (
+    DocumentPart,
+    ImagePart,
+    TextPart,
+)
 from agent_core.domain.context_summary import ContextSummary
 from agent_core.domain.message import (
     AssistantMessage,
@@ -37,6 +43,14 @@ DEFAULT_SUMMARIZER_PROMPT = (
     "Write plain prose or short bullet points, in the language of the "
     "conversation, in at most {max_words} words. Return only the summary."
 )
+
+_DELIMITER_PATTERN = re.compile(
+    r"<(\s*/?\s*(?:new_messages|previous_summary))", re.IGNORECASE
+)
+
+
+def _neutralize(text: str) -> str:
+    return _DELIMITER_PATTERN.sub(r"&lt;\1", text)
 
 
 class SummarizingContextStrategy:
@@ -196,10 +210,12 @@ class SummarizingContextStrategy:
         sections = []
 
         if previous:
-            sections.append(f"<previous_summary>\n{previous}\n</previous_summary>")
+            sections.append(
+                f"<previous_summary>\n{_neutralize(previous)}\n</previous_summary>"
+            )
 
         sections.append(
-            f"<new_messages>\n{self._render_transcript(messages)}\n</new_messages>"
+            f"<new_messages>\n{_neutralize(self._render_transcript(messages))}\n</new_messages>"
         )
 
         request: list[Message] = [
@@ -234,13 +250,26 @@ class SummarizingContextStrategy:
 
         for message in messages:
             if isinstance(message, UserMessage):
-                line = f"USER: {self._clip(message.text or '', limit)}"
+                lines.append(f"USER: {self._clip(message.text or '', limit)}")
 
-                if message.files:
-                    names = ", ".join(file.name for file in message.files)
-                    line += f" [attached files: {names}]"
+                for attachment in message.attachments or []:
+                    lines.append(
+                        f"[attachment {
+                            json.dumps(attachment.name, ensure_ascii=False)
+                        } "
+                        f"({attachment.media_type}, id={attachment.id})]"
+                    )
+                    remaining = self.policy.max_chars_per_attachment
 
-                lines.append(line)
+                    for part in attachment.parts:
+                        if isinstance(part, TextPart):
+                            if remaining > 0:
+                                lines.append(self._clip(part.text, remaining))
+                                remaining -= len(part.text)
+                        elif isinstance(part, ImagePart):
+                            lines.append("[image omitted]")
+                        elif isinstance(part, DocumentPart):
+                            lines.append("[document omitted]")
 
             elif isinstance(message, AssistantMessage):
                 if message.content:

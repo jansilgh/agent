@@ -11,12 +11,14 @@ class SummarizationPolicy:
     keep_recent_turns: user turns kept verbatim.
     max_summary_words: length target given to the summarizer.
     max_chars_per_message: per-message clip when rendering the transcript.
+    max_chars_per_attachment: per-attachment text clip when rendering the transcript.
     """
 
     trigger_tokens: int
     keep_recent_turns: int = 2
     max_summary_words: int = 400
     max_chars_per_message: int = 2000
+    max_chars_per_attachment: int = 1000
 
     def __post_init__(self) -> None:
         for name in (
@@ -24,6 +26,7 @@ class SummarizationPolicy:
             "keep_recent_turns",
             "max_summary_words",
             "max_chars_per_message",
+            "max_chars_per_attachment",
         ):
             value = getattr(self, name)
 

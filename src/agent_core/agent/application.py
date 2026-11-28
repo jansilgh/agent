@@ -7,6 +7,7 @@ from agent_core.agent.tool_registry import ToolRegistry
 from agent_core.domain.agent_run_result import AgentRunResult, AgentRunStatus
 from agent_core.domain.approval import ApprovalHandler
 from agent_core.domain.file import File
+from agent_core.domain.file_handling import FileHandlerConfig
 from agent_core.domain.model import Model
 from agent_core.domain.structured_output_config import StructuredOutputConfig
 
@@ -23,6 +24,7 @@ class AgentApplication:
         observer: AgentObserver | None = None,
         system_prompt: str | None = None,
         approval_handler: ApprovalHandler | None = None,
+        file_handler_config: FileHandlerConfig | None = None,
     ):
         self.agent = MainAgent(
             model=model,
@@ -31,6 +33,7 @@ class AgentApplication:
             max_steps=max_steps,
             observer=observer,
             approval_handler=approval_handler,
+            file_handler_config=file_handler_config,
         )
         self.system_prompt = system_prompt
 

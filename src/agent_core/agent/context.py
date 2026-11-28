@@ -4,6 +4,7 @@ from agent_core.agent.context_strategy import ContextResult
 from agent_core.agent.context_unit import ContextUnit
 from agent_core.agent.conversation import Conversation
 from agent_core.agent.token_counter import TokenCounter
+from agent_core.domain.context_error import ContextBudgetError
 from agent_core.domain.message import (
     AssistantMessage,
     Message,
@@ -117,7 +118,9 @@ class ContextBuilder:
         token_count = sum(self._count_tokens_in_unit(unit) for _, unit in selected)
 
         if self.policy.max_tokens is not None and token_count > self.policy.max_tokens:
-            raise ValueError("Mandatory messages exceed the configured token budget.")
+            raise ContextBudgetError(
+                "Mandatory messages exceed the configured token budget."
+            )
 
         if optional_units:
             newest_unit = optional_units[-1][1]
@@ -127,7 +130,7 @@ class ContextBuilder:
                 and token_count + self._count_tokens_in_unit(newest_unit)
                 > self.policy.max_tokens
             ):
-                raise ValueError(
+                raise ContextBudgetError(
                     "Mandatory messages plus the newest context unit exceed "
                     "the configured token budget."
                 )
@@ -136,7 +139,7 @@ class ContextBuilder:
                 self.policy.max_messages is not None
                 and message_count + len(newest_unit.messages) > self.policy.max_messages
             ):
-                raise ValueError(
+                raise ContextBudgetError(
                     "Mandatory messages plus the newest context unit exceed "
                     "the configured message budget."
                 )

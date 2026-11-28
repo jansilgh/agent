@@ -1,6 +1,6 @@
 """Public API for the agent-core library."""
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 from importlib import import_module
 from typing import TYPE_CHECKING, Any
@@ -9,6 +9,8 @@ from agent_core.agent.agent_observer import AgentObserver
 from agent_core.agent.application import AgentApplication
 from agent_core.agent.approval_handlers import AutoApproveHandler, DenyAllHandler
 from agent_core.agent.approximate_token_counter import ApproximateTokenCounter
+from agent_core.agent.attachment_normalizer import AttachmentNormalizer
+from agent_core.agent.attachment_tokens import AttachmentTokenEstimates
 from agent_core.agent.context import ContextBuilder
 from agent_core.agent.context_policy import ContextPolicy
 from agent_core.agent.context_strategy import ContextResult, ContextStrategy
@@ -32,9 +34,31 @@ from agent_core.domain.approval import (
     ApprovalHandler,
     ApprovalRequest,
 )
+from agent_core.domain.attachment import (
+    Attachment,
+    AttachmentWarning,
+    AttachmentWarningCode,
+)
+from agent_core.domain.content_part import (
+    ContentPart,
+    DocumentPart,
+    ImagePart,
+    TextPart,
+)
+from agent_core.domain.context_error import ContextBudgetError
 from agent_core.domain.context_summary import ContextSummary
 from agent_core.domain.document import Document
 from agent_core.domain.file import File
+from agent_core.domain.file_handling import (
+    AdapterInput,
+    AdapterRejected,
+    AdapterResult,
+    AdapterUnavailable,
+    AdapterWarning,
+    FileAdapter,
+    FileHandlerConfig,
+    FileLimits,
+)
 from agent_core.domain.message import (
     AssistantMessage,
     Message,
@@ -61,6 +85,7 @@ from agent_core.infra.conversation_store import (
     InMemoryConversationStore,
     JsonFileConversationStore,
 )
+from agent_core.infra.files.defaults import default_file_handler_config
 from agent_core.infra.retrieval import BM25Retriever
 from agent_core.infra.workspace import Workspace
 from agent_core.tools.retrieval import create_retrieval_tool
@@ -143,4 +168,23 @@ __all__ = [
     "Document",
     "Retriever",
     "create_retrieval_tool",
+    "AttachmentNormalizer",
+    "AttachmentTokenEstimates",
+    "Attachment",
+    "AttachmentWarning",
+    "AttachmentWarningCode",
+    "ContentPart",
+    "TextPart",
+    "ImagePart",
+    "DocumentPart",
+    "ContextBudgetError",
+    "AdapterInput",
+    "AdapterRejected",
+    "AdapterResult",
+    "AdapterUnavailable",
+    "AdapterWarning",
+    "FileAdapter",
+    "FileHandlerConfig",
+    "FileLimits",
+    "default_file_handler_config",
 ]

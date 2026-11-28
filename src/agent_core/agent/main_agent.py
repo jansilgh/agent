@@ -6,6 +6,7 @@ from typing import Any
 
 from agent_core.agent.agent_observer import AgentObserver
 from agent_core.agent.approval_handlers import DenyAllHandler
+from agent_core.agent.attachment_normalizer import AttachmentNormalizer
 from agent_core.agent.context_strategy import ContextStrategy
 from agent_core.agent.conversation import Conversation
 from agent_core.agent.null_observer import NullObserver
@@ -24,7 +25,10 @@ from agent_core.domain.approval import (
     ApprovalHandler,
     ApprovalRequest,
 )
+from agent_core.domain.attachment import AttachmentWarning
+from agent_core.domain.context_error import ContextBudgetError
 from agent_core.domain.file import File
+from agent_core.domain.file_handling import FileHandlerConfig
 from agent_core.domain.message import (
     AssistantMessage,
     Message,
@@ -62,6 +66,7 @@ class MainAgent:
         max_steps: int = 10,
         observer: AgentObserver | None = None,
         approval_handler: ApprovalHandler | None = None,
+        file_handler_config: FileHandlerConfig | None = None,
     ):
         if max_steps <= 0:
             raise ValueError("max_steps must be positive.")
@@ -74,6 +79,7 @@ class MainAgent:
         self.approval_handler = (
             approval_handler if approval_handler is not None else DenyAllHandler()
         )
+        self.normalizer = AttachmentNormalizer(file_handler_config)
 
     def run(
         self,
@@ -85,6 +91,7 @@ class MainAgent:
         original_message_count = len(conversation.messages)
         original_summary = conversation.summary
         repair = _RepairState()
+        attachment_warnings: list[AttachmentWarning] = []
 
         self.observer.on_agent_started()
 
@@ -95,6 +102,7 @@ class MainAgent:
                 files=files,
                 output_config=output_config,
                 repair=repair,
+                attachment_warnings=attachment_warnings,
             )
         except Exception:
             del conversation.messages[original_message_count:]
@@ -106,6 +114,7 @@ class MainAgent:
             result,
             repair_attempts=repair.attempts,
             repair_errors=list(repair.errors),
+            attachment_warnings=attachment_warnings,
         )
 
         if result.status == AgentRunStatus.COMPLETED:
@@ -125,6 +134,7 @@ class MainAgent:
         output_config: StructuredOutputConfig | None = None,
         *,
         repair: _RepairState,
+        attachment_warnings: list[AttachmentWarning],
     ) -> AgentRunResult:
         tool_calls: list[str] = []
         tool_errors: list[str] = []
@@ -132,9 +142,15 @@ class MainAgent:
         context_usages: list[Usage] = []
         repair_tail: list[Message] = []
 
+        attachments = self.normalizer.normalize(files or [])
+
+        attachment_warnings.extend(
+            warning for attachment in attachments for warning in attachment.warnings
+        )
+
         conversation.add_user_message(
             text=text,
-            files=files,
+            attachments=attachments,
         )
 
         for step in range(self.max_steps):
@@ -151,7 +167,7 @@ class MainAgent:
                     conversation=conversation,
                     system_instruction=instruction,
                 )
-            except ModelError as exc:
+            except (ModelError, ContextBudgetError) as exc:
                 return self._build_result(
                     response=None,
                     step_count=step + 1,

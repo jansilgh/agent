@@ -11,7 +11,7 @@ A small Python library for building tool-using AI agents.
 - Optional native structured output enforcement for Gemini and GlobAI, with prompt based fallback.
 - Lifecycle observability through an `AgentObserver`; `NullObserver` by default and `LoggingObserver` for standard logging.
 - Experimental, sandboxed tools for files (read/write/exists), directory listing and JSON reading, with protection against paths escaping the workspace root.
-- File inputs mapped to provider specific formats.
+- File attachments with content sniffing, pluggable per-type adapter chains, resource limits, and provider mapping.
 - Usage tracking with provider-reported token counting and locally measured latency.
 - Optional conversation persistence through a JSON file store or a store in memory.
 - Retrieval extension point: a `Retriever` protocol, a `create_retrieval_tool` factory and a BM25 reference retriever. Plug in your own vector store by implementing one method.
@@ -22,9 +22,13 @@ A small Python library for building tool-using AI agents.
 Built for Python 3.12.
 
 ```bash
-pip install -e ".[all]"       # both providers
+pip install -e ".[all]"       # both providers and all file adapters
 pip install -e ".[gemini]"    # Gemini only
 pip install -e ".[globai]"    # GlobAI only
+pip install -e ".[images]"    # Pillow image adapter
+pip install -e ".[pdf]"       # pypdf PDF adapter
+pip install -e ".[docx]"      # mammoth + defusedxml DOCX adapter
+pip install -e ".[xlsx]"      # openpyxl + defusedxml XLSX/XLSM adapter
 pip install -e ".[dev]"       # development tools
 ```
 
@@ -69,7 +73,7 @@ else:
 
 Reusing the same `Conversation` across calls keeps the history. A failed run does not modify it.
 
-### File inputs
+### File attachments
 
 Attach files from a path or from bytes. Provide exactly one of `path` or `data`:
 
@@ -89,15 +93,73 @@ from_bytes = File(
 result = app.run(text="Summarize this document.", files=[from_bytes])
 ```
 
-- `File` is immutable and validated on construction. A path backed file whose
-  extension has no known MIME type is rejected.
-- For path backed files, `name` and `mime_type` come from the path and cannot
-  be overridden.
-- `data` must be non-empty `bytes`.
-- `name` is a label only. It is sent to providers that need a filename and is
-  shown to the summarizer, but it is never used as a path. The summarizer only
-  receives names, never contents.
-- The library does not enforce size limits. Provider request limits apply.
+- `File` is immutable. Path-backed files derive `name` and an optional `mime_type` hint from the path and are read once at attach time.
+- Bytes-backed files require non-empty `bytes` and a `name` label; `mime_type` is an optional hint. `File` never raises for unknown types.
+- Pipeline: `sniff` (magic numbers first, text detection, then declared/extension tiebreakers) → per-type adapter chain → `<attached_file>` envelope → normalized `Attachment` parts.
+- Failure policy: a bad, oversized, or unsupported file becomes a clear placeholder so `run()` does not fail because of one file. Warnings are recorded in `AgentRunResult.attachment_warnings` and logged.
+
+#### Supported formats and extras
+
+| Format | Extra | Default adapters |
+|---|---|---|
+| Plain text, Markdown, CSV, TSV, JSON, XML | core | `TextAdapter` |
+| HTML | core | `HtmlAdapter` (strips scripts, styles, and explicitly hidden elements) |
+| PNG, JPEG, WEBP | `images` | `ImagePassthroughAdapter` → `ImageReencodeAdapter` (or `[ImageReencodeAdapter()]` when `strip_image_metadata=True`) |
+| GIF, BMP, TIFF | `images` | `ImageReencodeAdapter` |
+| PDF | `pdf` | `PdfTextAdapter` (or `[PdfNativeAdapter(), PdfTextAdapter()]` when `native_pdf=True`) |
+| DOCX | `docx` | `DocxAdapter` (via `mammoth` → HTML → text; images omitted) |
+| XLSX, XLSM | `xlsx` | `XlsxAdapter` (visible sheets as CSV; macros not loaded) |
+
+#### Default limits (`FileLimits`)
+
+- `max_file_bytes`: 20 MiB; `max_total_bytes`: 50 MiB; `max_files_per_run`: 20
+- `max_text_chars`: 100,000; `max_total_text_chars`: 200,000
+- `max_pdf_pages`: 100
+- `max_image_side`: 2048 px; `max_image_pixels`: 50,000,000; `max_image_bytes`: 5 MiB
+- `max_sheets`: 10; `max_rows`: 1,000; `max_columns`: 50
+- `zip_max_entries`: 10,000; `zip_max_uncompressed_bytes`: 100 MiB; `zip_max_ratio`: 100
+
+#### Custom adapters
+
+```python
+from dataclasses import replace
+
+from agent_core import (
+    AdapterInput,
+    AdapterResult,
+    AgentApplication,
+    TextPart,
+    default_file_handler_config,
+)
+
+
+class UppercaseAdapter:
+    name = "uppercase"
+
+    def handle(self, request: AdapterInput) -> AdapterResult:
+        return AdapterResult(parts=(TextPart(request.data.decode("utf-8").upper()),))
+
+
+config = default_file_handler_config()
+config = replace(config, chains={**config.chains, "text/plain": [UppercaseAdapter()]})
+app = AgentApplication(..., file_handler_config=config)
+```
+
+Adapter contract:
+- Return body parts only (no `<attached_file>` envelopes).
+- Raise `AdapterRejected` (curated message, optional `code` and `notify`) when the file cannot be handled, or `AdapterUnavailable` with an install hint for missing optional dependencies.
+- Any other exception becomes `ADAPTER_ERROR` with the exception type name only.
+- Enforce output caps incrementally and never touch the network or disk.
+
+#### Security model and limitations
+
+- Attachment text is untrusted data. `<attached_file>` envelopes delimit it but cannot prevent prompt injection.
+- Hidden-content stripping reduces but does not remove risk (HTML CSS classes, off-screen positioning, or white-on-white text are not detected; XLSX read-only mode does not detect hidden rows or columns).
+- Parsers do not run in a subprocess sandbox or under a hard timeout; malformed PDFs or Office files can consume CPU. Use `FileLimits` and isolate untrusted inputs at the process/container level.
+- No OCR. Legacy `.doc`, `.ppt`, `.pptx`, `.xls`, and HEIC are unsupported (HEIC is omitted from extras due to `pillow-heif` LGPL bundling concerns; plug in a custom adapter if needed).
+- Image passthrough preserves EXIF metadata (including GPS) unless `default_file_handler_config(strip_image_metadata=True)` is used.
+- Do not construct `File(path=...)` from untrusted or model-supplied paths without validating them; workspace confinement does not apply to `File`.
+- Parts are fixed at attach time and are model-specific when `native_pdf=True` (sending native PDFs to a model that rejects them ends the run as `FAILED` / `MODEL_ERROR`).
 
 ### Persisting conversations
 
@@ -138,11 +200,12 @@ Old conversations retain their system prompt, even if they are edited through an
 ### Persistence limitations
 
 - Only completed runs are saved. A failed or incomplete run does not update the conversation.
-- Files attached to messages are stored by path or bytes content. If a path backed file is moved or deleted, later runs on that conversation may fail when reading the file.
+- Only conversation format version 3 is readable; conversations saved by 0.4.0 or earlier cannot be loaded.
+- Path-backed files are read once at attach time. Parts are fixed at attach time, so a conversation normalized with `native_pdf=True` may fail if resumed on a model that rejects native PDFs.
 - Stores are not safe for concurrent runs on the same `conversation_id`. Last write wins.
 - If saving fails (for example, non-serializable provider metadata or a disk error), `run()` raises and the result is not returned.
 - Conversation IDs may only contain lowercase ASCII letters, digits, hyphens and underscores. Reserved names are not yet excluded.
-- Stores grow with attachments. Bytes are base64 encoded inside the conversation JSON, and the whole conversation is rewritten on every save. `InMemoryConversationStore` also keeps a serialized copy alongside the live `Conversation`.
+- Stores grow with attachments. Images and PDFs are stored inline as base64 inside the conversation JSON, and the whole conversation is rewritten on every save. `InMemoryConversationStore` also keeps a serialized copy alongside the live `Conversation`.
 - Stored data is not encrypted. Attachment bytes are written in clear text to the JSON files, or kept in process memory.
 
 ### Structured output
@@ -323,7 +386,8 @@ class MyRetriever:
 - `structured_output`: parsed and validated JSON, or `None`.
 - `repair_attempts`: number of structured-output repair retries performed.
 - `repair_errors`: validation errors that triggered repair retries.
-- `error` and `error_code`: failure details, when applicable.
+- `attachment_warnings`: warnings produced while normalizing attached files.
+- `error` and `error_code`: failure details, when applicable (an attachment larger than the context budget in the current run raises `ContextBudgetError` and ends the run with `FAILED` / `CONTEXT_ERROR`).
 - `usage`: aggregate usage for the run.
 - `steps_usage`: usage breakdown for each model call.
 - `context_usage`: aggregate usage for context summarization calls.
@@ -434,7 +498,12 @@ so you may want to cache it.
 - Counters see messages only. Tool declarations and provider framing are not included,
   so provider reported `Usage.input_tokens` is higher than the summed estimate. Leave
   headroom in `max_tokens`.
-- Attached files cost 0 tokens unless you set `tokens_per_file`.
+- Attachments are estimated: text parts use the text counter, native images and documents
+  use `AttachmentTokenEstimates`, and `tokens_per_attachment` adds a flat per-attachment
+  overhead.
+- `SummarizingContextStrategy` receives attachment names, IDs, and clipped text excerpts
+  (`SummarizationPolicy.max_chars_per_attachment`), never native bytes. Once older turns
+  are summarized, attachment content leaves the context and only the summary and `id` remain.
 - Repair loop retries are appended after the context is built and are not budgeted.
 
 ## Project layout

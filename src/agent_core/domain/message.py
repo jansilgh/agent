@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from agent_core.domain.file import File
+from agent_core.domain.attachment import Attachment
 from agent_core.domain.tool_call import ToolCall
 
 
@@ -13,7 +13,7 @@ class SystemMessage:
 @dataclass
 class UserMessage:
     text: str | None
-    files: list[File] | None = None
+    attachments: list[Attachment] | None = None
 
 
 @dataclass

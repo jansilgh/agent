@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-core"
-version = "0.4.0"
+version = "0.5.0"
 description = "A Python library for building AI agents."
 requires-python = ">=3.12,<3.14"
 dependencies = [
@@ -18,8 +18,22 @@ gemini = [
 globai = [
     "requests>=2.32,<3.0",
 ]
+images = [
+    "Pillow>=11.0,<13.0",
+]
+pdf = [
+    "pypdf>=5.0,<7.0"
+]
+docx = [
+    "mammoth>=1.9,<2.0",
+    "defusedxml>=0.7.1,<0.8",
+]
+xlsx = [
+    "openpyxl>=3.1.5,<4.0",
+    "defusedxml>=0.7.1,<0.8",
+]
 all = [
-    "agent-core[gemini,globai]",
+    "agent-core[gemini,globai,images,pdf,docx,xlsx]",
 ]
 dev = [
     "mypy>=1.13,<2.0",
@@ -28,6 +42,9 @@ dev = [
     "pytest>=8.0,<9.0",
     "types-requests>=2.32,<3.0",
     "types-jsonschema>=4.23,<5.0",
+    "python-docx>=1.1,<2",
+    "types-openpyxl",
+    "types-defusedxml",
 ]
 
 [tool.setuptools]
@@ -49,6 +66,10 @@ warn_return_any = true
 warn_unused_configs = true
 check_untyped_defs = true
 no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = ["mammoth.*"]
+ignore_missing_imports = true
 
 [tool.ruff]
 target-version = "py312"

@@ -2,6 +2,12 @@ import base64
 import json
 from typing import Any
 
+from agent_core.domain.content_part import (
+    ContentPart,
+    DocumentPart,
+    ImagePart,
+    TextPart,
+)
 from agent_core.domain.message import (
     AssistantMessage,
     Message,
@@ -24,32 +30,14 @@ class GlobAIMapper:
             }
 
         if isinstance(message, UserMessage):
-            content = []
-
+            content: list[dict[str, Any]] = []
             if message.text:
-                content.append(
-                    {
-                        "type": "text",
-                        "text": message.text,
-                    }
-                )
-
-            if message.files:
-                for file in message.files:
-                    content.append(
-                        {
-                            "type": "image_url",
-                            "image_url": (
-                                f"data:{file.mime_type};base64,"
-                                f"{base64.b64encode(file.read_bytes()).decode('utf-8')}"
-                            ),
-                        }
-                    )
-
-            return {
-                "role": "user",
-                "content": content,
-            }
+                content.append({"type": "text", "text": message.text})
+            for attachment in message.attachments or []:
+                content.extend(self.format_part(part) for part in attachment.parts)
+            if not content:
+                raise ValueError("A user message needs text or attachment parts.")
+            return {"role": "user", "content": content}
 
         if isinstance(message, AssistantMessage):
             formatted_message: dict[str, Any] = {
@@ -118,3 +106,28 @@ class GlobAIMapper:
                 "strict": False,
             },
         }
+
+    def format_part(self, part: ContentPart) -> dict[str, Any]:
+        if isinstance(part, TextPart):
+            return {"type": "text", "text": part.text}
+
+        if isinstance(part, ImagePart):
+            return {
+                "type": "image_url",
+                "image_url": {"url": _data_uri(part.media_type, part.data)},
+            }
+
+        if isinstance(part, DocumentPart):
+            return {
+                "type": "file",
+                "file": {
+                    "filename": part.name,
+                    "file_data": _data_uri(part.media_type, part.data),
+                },
+            }
+
+        raise TypeError(f"Unsupported content part: {type(part).__name__}")
+
+
+def _data_uri(media_type: str, data: bytes) -> str:
+    return f"data:{media_type};base64,{base64.b64encode(data).decode('ascii')}"

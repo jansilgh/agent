@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+from agent_core.domain.attachment import AttachmentWarning
 from agent_core.domain.usage import StepUsage, Usage
 
 
@@ -33,3 +34,4 @@ class AgentRunResult:
     context_usage: Usage = field(default_factory=Usage)
     repair_attempts: int = 0
     repair_errors: list[str] = field(default_factory=list)
+    attachment_warnings: list[AttachmentWarning] = field(default_factory=list)

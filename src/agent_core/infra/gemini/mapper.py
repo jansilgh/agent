@@ -1,6 +1,12 @@
 import base64
 from typing import Any
 
+from agent_core.domain.content_part import (
+    ContentPart,
+    DocumentPart,
+    ImagePart,
+    TextPart,
+)
 from agent_core.domain.message import (
     AssistantMessage,
     Message,
@@ -42,23 +48,12 @@ class GeminiMapper:
 
         if isinstance(message, UserMessage):
             parts: list[dict[str, Any]] = []
-
             if message.text:
                 parts.append({"text": message.text})
-
-            if message.files:
-                for file in message.files:
-                    parts.append(
-                        {
-                            "inlineData": {
-                                "mimeType": file.mime_type,
-                                "data": base64.b64encode(file.read_bytes()).decode(
-                                    "utf-8"
-                                ),
-                            }
-                        }
-                    )
-
+            for attachment in message.attachments or []:
+                parts.extend(self.format_part(part) for part in attachment.parts)
+            if not parts:
+                raise ValueError("A user message needs text or attachment parts.")
             return {"role": "user", "parts": parts}
 
         if isinstance(message, AssistantMessage):
@@ -250,3 +245,15 @@ class GeminiMapper:
                 result[key] = value
 
         return result
+
+    def format_part(self, part: ContentPart) -> dict[str, Any]:
+        if isinstance(part, TextPart):
+            return {"text": part.text}
+        if isinstance(part, (ImagePart, DocumentPart)):
+            return {
+                "inlineData": {
+                    "mimeType": part.media_type,
+                    "data": base64.b64encode(part.data).decode("ascii"),
+                }
+            }
+        raise TypeError(f"Unsupported content part: {type(part).__name__}")

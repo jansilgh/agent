@@ -15,14 +15,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `approval_handler` parameter on `AgentApplication` and `MainAgent`.
 - `ToolErrorCode.DENIED`.
 - `ToolRegistry.validate_tool_call()` to validate a call without executing it.
-- Attachments backed by bytes: `File(data=..., name=..., mime_type=...)` accepts in-memory bytes in addition to `File(path=...)`.
-- Conversations serialize bytes attachments inline as base64
+- File attachment pipeline: content sniffing, per-type adapter chains, `<attached_file>` envelopes, per-file and per-run limits (`FileLimits`), and warnings reported through `AgentRunResult.attachment_warnings` and `logging`.
+- `Attachment`, `AttachmentWarning`, `AttachmentWarningCode`, `TextPart`, `ImagePart`, `DocumentPart`, `ContentPart`, `FileAdapter`, `AdapterInput`, `AdapterResult`, `AdapterWarning`, `AdapterRejected`, `AdapterUnavailable`, `FileHandlerConfig`, `AttachmentNormalizer`, `default_file_handler_config`.
+- Adapters for text, images, PDF (text and optional native), HTML, DOCX, and XLSX/XLSM, with optional extras: `images`, `pdf`, `docx`, `xlsx`, `files`.
+- `AttachmentTokenEstimates`; token counters now count attachments.
+- `SummarizationPolicy.max_chars_per_attachment`.
+- `ContextBudgetError`.
+- `File(data=..., name=..., mime_type=...)` accepts in-memory bytes.
 
-### Changed
+### Changed (breaking)
+- `UserMessage.files` is now `UserMessage.attachments`; `Conversation.add_user_message(files=...)` is now `attachments=...`.
+- Files are normalized once, when attached. The detected type, not the extension, decides how a file is handled.
+- `File` is a frozen dataclass; `mime_type` is an optional hint and never raises for unknown types.
+- `TextTokenCounter(tokens_per_file=...)` is replaced by `tokens_per_attachment`.
+- `ContextBuilder` raises `ContextBudgetError` instead of `ValueError`; the run ends as `FAILED` / `CONTEXT_ERROR`.
+- Conversation serialization format is version 3. Conversations saved by 0.4.0 or earlier cannot be loaded.
 - Tools with `requires_approval=True` are denied unless an `ApprovalHandler` approves them. Existing tools are unaffected since the flag defaults to `False`.
-- `File` is now a frozen dataclass with `path` optional and `name` / `mime_type` stored fields. Exactly one of `path` or `data` is required. Files backed by a path keep deriving `name` and `mime_type` from the path, and `File(path)` calls continue to work.
-- `File`s backed by bytes with an unknown MIME type now raise `ValueError` at construction instead of when the file is mapped for a provider.
-- Conversation serialization format is now version 3. Versions 1 and 2 remain readable. Conversations saved by this version cannot be read by earlier releases.
 
 ## [0.4.0] - 2026-11-08
 

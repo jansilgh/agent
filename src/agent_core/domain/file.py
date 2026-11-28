@@ -8,16 +8,19 @@ _MIME_TYPE_PATTERN = re.compile(r"[^\s/]+/[^\s/]+")
 
 @dataclass(frozen=True)
 class File:
-    """A file attached to a message backed by a path or bytes.
+    """A file attached to a message, backed by a path or by bytes.
 
     Provide exactly one of `path` or `data`.
 
-    Path backed: `name` and `mime_type` are derived from the path and cannot
-    be passed alongside it.
-    The file is read lazily by `read_bytes()`. Its existence is not checked here.
-    Bytes backed: `name` and `mime_type` are required. `name` is a display label
-        only. It is never used as a filesystem path.
-        `data` must be non-empty `bytes`.
+    Path backed: `name` and `mime_type` are derived from the path and cannot be
+    overridden. The file is read once, when the message is attached, never later.
+    Its existence is not checked here.
+
+    Bytes backed: `data` must be nonempty bytes. `name` is required and is a
+    display label only. `mime_type` is an optional declared hint.
+
+    `mime_type` is never authoritative. The library detects the real type from
+    the content.
     """
 
     path: Path | None = None
@@ -42,18 +45,15 @@ class File:
         if not name:
             raise ValueError(f"Could not determine a file name for {path}")
 
-        if mime_type is None:
-            raise ValueError(f"Could not determine MIME type for {path}")
-
         if self.name not in ("", name):
             raise ValueError("name is derived from path and cannot be overridden.")
 
-        if self.mime_type not in ("", mime_type):
+        if self.mime_type not in ("", mime_type or ""):
             raise ValueError("mime_type is derived from path and cannot be overridden.")
 
         object.__setattr__(self, "path", path)
         object.__setattr__(self, "name", name)
-        object.__setattr__(self, "mime_type", mime_type)
+        object.__setattr__(self, "mime_type", mime_type or "")
 
     def _validate_bytes_backed(self) -> None:
         if not isinstance(self.data, bytes):
@@ -65,12 +65,8 @@ class File:
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("Bytes backed files require non empty names.")
 
-        if not isinstance(self.mime_type, str) or not _MIME_TYPE_PATTERN.fullmatch(
-            self.mime_type
-        ):
-            raise ValueError(
-                "Bytes backed files require mime_type of the form 'image/png'."
-            )
+        if self.mime_type and not _MIME_TYPE_PATTERN.fullmatch(self.mime_type):
+            raise ValueError("mime_type must have the form 'image/png' when provided.")
 
     def read_bytes(self) -> bytes:
         if self.data is not None:
