@@ -98,8 +98,7 @@ class ImageReencodeAdapter:
                 AdapterWarning(
                     code=AttachmentWarningCode.DOWNSCALED,
                     message=(
-                        f"Image downscaled to fit within "
-                        f"{limits.max_image_side}px."
+                        f"Image downscaled to fit within {limits.max_image_side}px."
                     ),
                 )
             )
@@ -150,8 +149,7 @@ class ImageToPngAdapter:
                 AdapterWarning(
                     code=AttachmentWarningCode.DOWNSCALED,
                     message=(
-                        f"Image downscaled to fit within "
-                        f"{limits.max_image_side}px."
+                        f"Image downscaled to fit within {limits.max_image_side}px."
                     ),
                 )
             )
@@ -187,7 +185,10 @@ def _pillow() -> tuple[Any, Any]:
 
 
 def _open_checked(Image: Any, request: AdapterInput) -> Any:
-    """Open with an explicit allowlist and enforce pixel/animation limits before load()."""
+    """Open with an explicit allowlist and enforce pixel/animation limits.
+
+    Validates constraints before calling load().
+    """
     try:
         im = Image.open(io.BytesIO(request.data), formats=_ALLOWED_FORMATS)
     except Exception as exc:
@@ -227,9 +228,7 @@ def _normalize_mode(im: Any) -> Any:
         return im.convert("RGB")
     if mode.startswith("I;16") or mode in ("I", "F"):
         return (
-            im.convert("I")
-            .point(lambda v: max(0, min(255, int(v / 256))))
-            .convert("L")
+            im.convert("I").point(lambda v: max(0, min(255, int(v / 256)))).convert("L")
         )
     return im.convert("RGB")
 
