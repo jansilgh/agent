@@ -23,7 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ContextBudgetError`.
 - `File(data=..., name=..., mime_type=...)` accepts in-memory bytes.
 
-### Changed (breaking)
+### Changed
 - `UserMessage.files` is now `UserMessage.attachments`; `Conversation.add_user_message(files=...)` is now `attachments=...`.
 - Files are normalized once, when attached. The detected type, not the extension, decides how a file is handled.
 - `File` is a frozen dataclass; `mime_type` is an optional hint and never raises for unknown types.
@@ -31,6 +31,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ContextBuilder` raises `ContextBudgetError` instead of `ValueError`; the run ends as `FAILED` / `CONTEXT_ERROR`.
 - Conversation serialization format is version 3. Conversations saved by 0.4.0 or earlier cannot be loaded.
 - Tools with `requires_approval=True` are denied unless an `ApprovalHandler` approves them. Existing tools are unaffected since the flag defaults to `False`.
+- `ModelConfig.stream` was removed. Non-streaming is the only mode.
+
 
 ## [0.4.0] - 2026-11-08
 

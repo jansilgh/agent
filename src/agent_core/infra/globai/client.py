@@ -50,7 +50,7 @@ class GlobAIClient:
         payload = {
             "model": self.config.model_name,
             "messages": formatted_messages,
-            "stream": self.config.stream,
+            "stream": False,
             "temperature": self.config.temperature,
             "reasoning_effort": self.config.reasoning_effort,
             "max_tokens": self.config.max_tokens,
